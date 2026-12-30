@@ -17,6 +17,8 @@ public sealed class MainForm : Form
     private readonly Dictionary<string, Queue<DateTime>> _crashRestartHistory = new();
     private DateTime _lastScheduledRestartDate = DateTime.MinValue;
     private bool _scheduledRestartInProgress;
+    private bool _scheduledBackupInProgress;
+    private string? _scheduledBackupProfileId;
     private readonly Button _modsButton = new();
     private readonly Button _settingsButton = new();
     private readonly NotifyIcon _trayIcon = new();
@@ -592,6 +594,11 @@ public sealed class MainForm : Form
     {
         if (_profiles.SelectedItem is not ServerProfile profile)
             return;
+        if (_scheduledBackupProfileId == profile.Id)
+        {
+            MessageBox.Show(this, "Wait for the scheduled world backup to finish before managing this world.", "Backup in progress", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         if (IsRunning(profile))
         {
             MessageBox.Show(this, "Stop the server before changing its active world.", "Server is running", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -645,14 +652,13 @@ public sealed class MainForm : Form
             : "Scheduled backups disabled.");
     }
 
-    private void CheckScheduledBackups()
+    private async void CheckScheduledBackups()
     {
-        if (!PortablePaths.HasSavedDestination)
+        if (_scheduledBackupInProgress || !PortablePaths.HasSavedDestination)
             return;
         var settings = AutomationSettings.Load(PortablePaths.Root);
         if (!settings.ScheduledBackupsEnabled)
             return;
-        var changed = false;
         foreach (var profile in _store.Load())
         {
             if (IsRunning(profile))
@@ -660,24 +666,39 @@ public sealed class MainForm : Form
             if (settings.ScheduledBackupLastRunByProfile.TryGetValue(profile.Id, out var previous) &&
                 !ScheduledBackupPolicy.IsDue(previous, settings.ScheduledBackupIntervalHours, DateTimeOffset.UtcNow))
                 continue;
+            var directory = _store.GetDirectory(profile);
+            if (string.IsNullOrWhiteSpace(directory))
+                continue;
             try
             {
-                var directory = _store.GetDirectory(profile);
-                if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(BackupService.GetWorldPath(profile, directory)))
+                var worldPath = BackupService.GetWorldPath(profile, directory);
+                if (!Directory.Exists(worldPath))
                     continue;
-                var backup = BackupService.CreateBackup(profile, directory, PortablePaths.Root);
-                BackupService.ApplyRetention(profile, PortablePaths.Root, 10);
-                settings.ScheduledBackupLastRunByProfile[profile.Id] = DateTimeOffset.UtcNow.ToString("O");
-                changed = true;
+                _scheduledBackupInProgress = true;
+                _scheduledBackupProfileId = profile.Id;
+                var root = PortablePaths.Root;
+                var backup = await Task.Run(() =>
+                {
+                    var created = BackupService.CreateBackup(profile, directory, root);
+                    BackupService.ApplyRetention(profile, root, 10);
+                    return created;
+                });
+                var updatedSettings = AutomationSettings.Load(root);
+                updatedSettings.ScheduledBackupLastRunByProfile[profile.Id] = DateTimeOffset.UtcNow.ToString("O");
+                AutomationSettings.Save(root, updatedSettings);
                 AppendConsole("Scheduled world backup created for " + profile.Name + ": " + Path.GetFileName(backup));
             }
             catch (Exception ex)
             {
                 AppendConsole("Scheduled backup failed for " + profile.Name + ": " + ex.Message);
             }
+            finally
+            {
+                _scheduledBackupProfileId = null;
+                _scheduledBackupInProgress = false;
+            }
+            return;
         }
-        if (changed)
-            AutomationSettings.Save(PortablePaths.Root, settings);
     }
 
     private string? Prompt(string title, string initial)
@@ -743,6 +764,11 @@ public sealed class MainForm : Form
         var profile = _profiles.SelectedItem as ServerProfile;
         if (profile is null)
             return;
+        if (_scheduledBackupProfileId == profile.Id)
+        {
+            MessageBox.Show(this, "Wait for the scheduled world backup to finish before starting this server.", "Backup in progress", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         try
         {
             var directory = _store.GetDirectory(profile);
@@ -1142,6 +1168,11 @@ public sealed class MainForm : Form
     {
         if (_profiles.SelectedItem is not ServerProfile profile)
             return;
+        if (_scheduledBackupProfileId == profile.Id)
+        {
+            MessageBox.Show(this, "Wait for the scheduled world backup to finish before managing backups.", "Backup in progress", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         if (IsRunning(profile))
         {
             MessageBox.Show(this, "Stop this server before creating or restoring a world backup.", "Server is running", MessageBoxButtons.OK, MessageBoxIcon.Information);
