@@ -53,7 +53,7 @@ public sealed class MainForm : Form
         _refreshTimer.Start();
         FormClosed += (_, _) => { _refreshTimer.Dispose(); _automationTimer.Dispose(); _trayIcon.Dispose(); };
         _automationTimer.Interval = 2500;
-        _automationTimer.Tick += (_, _) => { CheckAutomaticServer(); CheckScheduledRestart(); UpdateServerMetrics(); };
+        _automationTimer.Tick += (_, _) => { CheckAutomaticServer(); CheckScheduledRestart(); CheckScheduledBackups(); UpdateServerMetrics(); };
         _automationTimer.Start();
         ConfigureTray();
         AppendConsole("MISG Server Host ready.");
@@ -109,12 +109,17 @@ public sealed class MainForm : Form
         sidebar.Controls.Add(add);
 
         var storage = MakeButton("Choose storage location", Color.FromArgb(55, 62, 78), Color.White);
-        storage.Location = new Point(18, 162);
+        var importFolder = MakeButton("Import server folder", Color.FromArgb(55, 62, 78), Color.White);
+        importFolder.Location = new Point(18, 162);
+        importFolder.Size = new Size(205, 38);
+        importFolder.Click += (_, _) => ImportServerFolder();
+        sidebar.Controls.Add(importFolder);
+        storage.Location = new Point(18, 208);
         storage.Size = new Size(205, 38);
         storage.Click += (_, _) => ChangeStorageLocation();
         sidebar.Controls.Add(storage);
         _settingsButton.Text = "⚙  Settings";
-        _settingsButton.Location = new Point(18, 204);
+        _settingsButton.Location = new Point(18, 250);
         _settingsButton.Size = new Size(205, 38);
         _settingsButton.BackColor = Color.FromArgb(55, 62, 78);
         _settingsButton.ForeColor = Color.White;
@@ -122,10 +127,10 @@ public sealed class MainForm : Form
         _settingsButton.FlatAppearance.BorderSize = 0;
         _settingsButton.Click += (_, _) => OpenAutomationSettings();
         sidebar.Controls.Add(_settingsButton);
-        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 252) });
+        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 298) });
 
-        _profiles.Location = new Point(15, 278);
-        _profiles.Size = new Size(215, 262);
+        _profiles.Location = new Point(15, 324);
+        _profiles.Size = new Size(215, 216);
         _profiles.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _profiles.BackColor = _panel;
         _profiles.ForeColor = Color.White;
@@ -231,7 +236,9 @@ public sealed class MainForm : Form
         serverMenu.Items.Add("Rename", null, (_, _) => RenameSelectedServer());
         serverMenu.Items.Add("Duplicate", null, (_, _) => DuplicateSelectedServer());
         serverMenu.Items.Add("Open server folder", null, (_, _) => OpenSelectedServerFolder());
+        serverMenu.Items.Add("Configuration presets", null, (_, _) => OpenConfigPresets());
         serverMenu.Items.Add("Back up world", null, (_, _) => OpenBackupManager(false));
+        serverMenu.Items.Add("Toggle scheduled backups", null, (_, _) => ToggleScheduledBackups());
         serverMenu.Items.Add("Restore world backup", null, (_, _) => OpenBackupManager(true));
         serverMenu.Items.Add("Server properties", null, (_, _) => OpenServerProperties());
         serverMenu.Items.Add("Performance settings", null, (_, _) => OpenServerPerformanceSettings());
@@ -522,6 +529,132 @@ public sealed class MainForm : Form
         {
             MessageBox.Show(this, ex.Message, "Import failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private void ImportServerFolder()
+    {
+        using var picker = new FolderBrowserDialog
+        {
+            Description = "Select an existing Java or Bedrock server folder to copy into MISG storage.",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false
+        };
+        if (picker.ShowDialog(this) != DialogResult.OK)
+            return;
+        var source = Path.GetFullPath(picker.SelectedPath);
+        var javaJar = Path.Combine(source, "server.jar");
+        var bedrockExe = Path.Combine(source, "bedrock_server.exe");
+        var javaArgs = Directory.EnumerateFiles(source, "*.args", SearchOption.TopDirectoryOnly).FirstOrDefault();
+        var edition = File.Exists(bedrockExe) ? "Bedrock" : File.Exists(javaJar) || javaArgs is not null ? "Java" : "";
+        if (edition.Length == 0)
+        {
+            MessageBox.Show(this, "The selected folder does not contain server.jar, a Java launch argument file, or bedrock_server.exe.", "Server not detected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var name = Prompt("Imported server name", Path.GetFileName(source));
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+        var version = edition == "Java" ? Prompt("Minecraft version", "1.21.1") : "Bedrock";
+        if (string.IsNullOrWhiteSpace(version))
+            return;
+        try
+        {
+            var profile = new ServerProfile
+            {
+                Name = name.Trim(),
+                Edition = edition,
+                MinecraftVersion = version.Trim(),
+                EulaAccepted = edition == "Java" && File.Exists(Path.Combine(source, "eula.txt")) &&
+                    File.ReadLines(Path.Combine(source, "eula.txt")).Any(line => line.Trim().Equals("eula=true", StringComparison.OrdinalIgnoreCase))
+            };
+            if (edition == "Java")
+                profile.JavaMajorVersion = JavaRuntimeManager.GetRequiredMajor(profile.MinecraftVersion);
+            var executable = edition == "Bedrock" ? "bedrock_server.exe" : File.Exists(javaJar) ? "server.jar" : Path.GetFileName(javaArgs!);
+            _store.CreateFromDirectory(profile, source, executable);
+            RefreshProfiles();
+            AppendConsole("Imported existing " + edition + " server folder: " + name.Trim());
+            MessageBox.Show(this, "The server folder was copied into MISG storage. Check its software, Java runtime and EULA status before starting it.", "Import complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Server folder import failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void OpenConfigPresets()
+    {
+        if (_profiles.SelectedItem is not ServerProfile profile)
+            return;
+        if (IsRunning(profile))
+        {
+            MessageBox.Show(this, "Stop the server before applying a configuration preset.", "Server is running", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        var directory = _store.GetDirectory(profile);
+        if (string.IsNullOrWhiteSpace(directory))
+            return;
+        using var dialog = new ConfigPresetForm(profile, directory, PortablePaths.Root);
+        dialog.ShowDialog(this);
+    }
+
+    private void ToggleScheduledBackups()
+    {
+        var settings = AutomationSettings.Load(PortablePaths.Root);
+        if (!settings.ScheduledBackupsEnabled)
+        {
+            var input = Prompt("Backup interval in hours", settings.ScheduledBackupIntervalHours.ToString());
+            if (!int.TryParse(input, out var hours) || hours < 1 || hours > 720)
+            {
+                if (input is not null)
+                    MessageBox.Show(this, "Enter a whole number from 1 to 720.", "Invalid interval", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            settings.ScheduledBackupIntervalHours = hours;
+            settings.ScheduledBackupsEnabled = true;
+        }
+        else
+        {
+            settings.ScheduledBackupsEnabled = false;
+        }
+        AutomationSettings.Save(PortablePaths.Root, settings);
+        AppendConsole(settings.ScheduledBackupsEnabled
+            ? "Scheduled backups enabled every " + settings.ScheduledBackupIntervalHours + " hour(s)."
+            : "Scheduled backups disabled.");
+    }
+
+    private void CheckScheduledBackups()
+    {
+        if (!PortablePaths.HasSavedDestination)
+            return;
+        var settings = AutomationSettings.Load(PortablePaths.Root);
+        if (!settings.ScheduledBackupsEnabled)
+            return;
+        var changed = false;
+        foreach (var profile in _store.Load())
+        {
+            if (IsRunning(profile))
+                continue;
+            if (settings.ScheduledBackupLastRunByProfile.TryGetValue(profile.Id, out var previous) &&
+                !ScheduledBackupPolicy.IsDue(previous, settings.ScheduledBackupIntervalHours, DateTimeOffset.UtcNow))
+                continue;
+            try
+            {
+                var directory = _store.GetDirectory(profile);
+                if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(BackupService.GetWorldPath(profile, directory)))
+                    continue;
+                var backup = BackupService.CreateBackup(profile, directory, PortablePaths.Root);
+                BackupService.ApplyRetention(profile, PortablePaths.Root, 10);
+                settings.ScheduledBackupLastRunByProfile[profile.Id] = DateTimeOffset.UtcNow.ToString("O");
+                changed = true;
+                AppendConsole("Scheduled world backup created for " + profile.Name + ": " + Path.GetFileName(backup));
+            }
+            catch (Exception ex)
+            {
+                AppendConsole("Scheduled backup failed for " + profile.Name + ": " + ex.Message);
+            }
+        }
+        if (changed)
+            AutomationSettings.Save(PortablePaths.Root, settings);
     }
 
     private string? Prompt(string title, string initial)

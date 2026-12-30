@@ -12,6 +12,9 @@ public sealed class AutomationSettings
     public bool ScheduledRestartEnabled { get; set; }
     public string ScheduledRestartTime { get; set; } = "04:00";
     public string AutomaticServerId { get; set; } = "";
+    public bool ScheduledBackupsEnabled { get; set; }
+    public int ScheduledBackupIntervalHours { get; set; } = 24;
+    public Dictionary<string, string> ScheduledBackupLastRunByProfile { get; set; } = new();
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
