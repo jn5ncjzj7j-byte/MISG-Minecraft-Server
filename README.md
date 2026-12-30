@@ -22,6 +22,7 @@ Server features currently present in the source:
 - Runtime metrics, USB health checks, port availability checks, crash recovery, and scheduled restarts.
 - Import existing Java/Bedrock server folders into MISG storage, duplicate server profiles, and save/apply per-server `server.properties` presets.
 - Optional scheduled world backups with per-server intervals and automatic retention; automatic backups run only while the server is stopped.
+- Player join/leave history, a live console monitor for multiple running servers, and a world manager for importing/exporting ZIP worlds and switching the active world.
 - Playit setup and optional automation for USB detection, Windows sign-in startup, and automatic server startup.
 - Download retries, Mojang SHA-1 verification for Vanilla server JARs, and uninstall error logging.
 
@@ -147,7 +148,7 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>Roadmap</summary>
 
-**Implementation roadmap: 79% (26 of 33 milestones have source-code implementations).**
+**Implementation roadmap: 85% (28 of 33 milestones have source-code implementations).**
 
 The percentage tracks implementation milestones only. It is not a test-pass rate or a release-readiness score. Items marked complete still require Windows runtime verification.
 
@@ -164,6 +165,8 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 - [x] Import existing Java/Bedrock server folders into portable MISG storage
 - [x] Save, list, apply, and delete per-server server.properties configuration presets
 - [x] Optional scheduled world backups with per-server interval tracking and retention
+- [x] Player join/leave history and multi-server live console monitoring
+- [x] World manager for world ZIP import/export and active-world switching
 - [x] Modrinth search, add-on installation, and tracked add-on update checks
 - [x] Manual world backup, restore, ZIP import/export, and retention
 - [x] Server properties editor
@@ -181,8 +184,6 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 - [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
 - [ ] Complete USB portability tests across different PCs, drive letters, reconnects, and uninstall scenarios
-- [ ] Add player session history and multi-server console monitoring
-- [ ] Add a dedicated multi-world management interface
 - [ ] Add secure remote management for trusted devices
 
 </details>
