@@ -33,18 +33,13 @@ public static class BedrockServerDownloader
 
         var version = Path.GetFileNameWithoutExtension(uri.AbsolutePath).Replace("bedrock-server-", "", StringComparison.OrdinalIgnoreCase);
         var extractedDirectory = Path.Combine(downloadsRoot, "bedrock-" + Guid.NewGuid().ToString("N"));
-        var archivePath = extractedDirectory + ".zip";
+        var archivePath = Path.Combine(downloadsRoot, "bedrock-server-" + version + ".zip");
         Directory.CreateDirectory(extractedDirectory);
         try
         {
             progress?.Invoke("Downloading official Bedrock Dedicated Server " + version + "...");
-            using (var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-            {
-                response.EnsureSuccessStatusCode();
-                await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await using var output = new FileStream(archivePath, FileMode.Create, FileAccess.Write, FileShare.None);
-                await input.CopyToAsync(output, cancellationToken);
-            }
+            if (!File.Exists(archivePath))
+                await ResumableHttpDownloader.DownloadAsync(Client, uri.ToString(), archivePath, progress, cancellationToken);
 
             string hash;
             await using (var stream = File.OpenRead(archivePath))
