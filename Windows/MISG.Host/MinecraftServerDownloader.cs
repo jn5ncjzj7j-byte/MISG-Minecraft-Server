@@ -102,15 +102,8 @@ public static class MinecraftServerDownloader
                         ? $"Downloading {software} for Minecraft {version}..."
                         : $"Retrying {software} download (attempt {attempt} of {maxAttempts})...");
 
-                    string contentType;
-                    using (var response = await Client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-                    {
-                        response.EnsureSuccessStatusCode();
-                        contentType = response.Content.Headers.ContentType?.MediaType ?? "unknown";
-                        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
-                        await using var output = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None);
-                        await input.CopyToAsync(output, cancellationToken);
-                    }
+                    await ResumableHttpDownloader.DownloadAsync(Client, downloadUrl, temporary, progress, cancellationToken);
+                    var contentType = "downloaded";
 
                     var fileInfo = new FileInfo(temporary);
                     if (fileInfo.Length < 64 * 1024)
