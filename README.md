@@ -148,7 +148,7 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>Roadmap</summary>
 
-**Implementation roadmap: 85% (28 of 33 milestones have source-code implementations).**
+**Implementation roadmap: 88% (29 of 33 milestones have source-code implementations).**
 
 The percentage tracks implementation milestones only. It is not a test-pass rate or a release-readiness score. Items marked complete still require Windows runtime verification.
 
@@ -180,7 +180,7 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 - [x] Uninstall failure logging
 - [x] Windows CI build, publish, artifact packaging, and tag-triggered release workflow
 - [x] Separate English and Thai documentation with collapsible sections
-- [ ] Resume interrupted server/package downloads where the source supports HTTP range requests
+- [x] Resume interrupted server/package downloads where the source supports HTTP range requests
 - [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
 - [ ] Complete USB portability tests across different PCs, drive letters, reconnects, and uninstall scenarios
