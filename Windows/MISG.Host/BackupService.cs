@@ -16,9 +16,20 @@ public static class BackupService
             throw new DirectoryNotFoundException("The world folder could not be found: " + worldPath);
         var backupDirectory = Path.Combine(root, "data", "backups");
         Directory.CreateDirectory(backupDirectory);
-        var destination = Path.Combine(backupDirectory, profile.Id + "_" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
-        ZipFile.CreateFromDirectory(worldPath, destination, CompressionLevel.Fastest, false);
-        return destination;
+        var destination = Path.Combine(backupDirectory, profile.Id + "_" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".zip");
+        var temporary = destination + ".partial";
+        try
+        {
+            ZipFile.CreateFromDirectory(worldPath, temporary, CompressionLevel.Fastest, false);
+            File.Move(temporary, destination, true);
+            return destination;
+        }
+        catch
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+            throw;
+        }
     }
 
     public static List<BackupEntry> GetBackups(ServerProfile profile, string root)
