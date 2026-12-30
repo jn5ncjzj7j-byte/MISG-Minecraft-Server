@@ -15,6 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -32,11 +33,20 @@ jobs:
         id: filter
         shell: pwsh
         run: |
-          $base = "${{ github.event.before }}"
-          if ([string]::IsNullOrWhiteSpace($base) -or $base -match '^0+$') { $base = "HEAD^" }
-          $changed = @(git diff --name-only $base HEAD)
+          $changed = @(git diff --name-only HEAD^ HEAD)
           $nonDocs = @($changed | Where-Object { $_ -notin @('README.md', 'README.th.md') })
           $docsOnly = $changed.Count -gt 0 -and $nonDocs.Count -eq 0
+          if ($docsOnly) {
+            $parent = (git rev-parse HEAD^).Trim()
+            $headers = @{
+              Authorization = "Bearer $env:GITHUB_TOKEN"
+              Accept = "application/vnd.github+json"
+              "X-GitHub-Api-Version" = "2022-11-28"
+            }
+            $runs = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/runs?head_sha=$parent&event=pull_request&per_page=100" -Headers $headers
+            $previousBuildPassed = @($runs.workflow_runs | Where-Object { $_.name -eq "Build Windows app" -and $_.conclusion -eq "success" }).Count -gt 0
+            $docsOnly = $previousBuildPassed
+          }
           "docs_only=$($docsOnly.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
   build:
