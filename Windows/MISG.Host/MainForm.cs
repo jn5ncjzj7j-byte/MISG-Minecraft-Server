@@ -242,6 +242,7 @@ public sealed class MainForm : Form
         serverMenu.Items.Add("Duplicate", null, (_, _) => DuplicateSelectedServer());
         serverMenu.Items.Add("Open server folder", null, (_, _) => OpenSelectedServerFolder());
         serverMenu.Items.Add("Configuration presets", null, (_, _) => OpenConfigPresets());
+        serverMenu.Items.Add("World manager", null, (_, _) => OpenWorldManager());
         serverMenu.Items.Add("Back up world", null, (_, _) => OpenBackupManager(false));
         serverMenu.Items.Add("Toggle scheduled backups", null, (_, _) => ToggleScheduledBackups());
         serverMenu.Items.Add("Restore world backup", null, (_, _) => OpenBackupManager(true));
@@ -585,6 +586,22 @@ public sealed class MainForm : Form
         {
             MessageBox.Show(this, ex.Message, "Server folder import failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private void OpenWorldManager()
+    {
+        if (_profiles.SelectedItem is not ServerProfile profile)
+            return;
+        if (IsRunning(profile))
+        {
+            MessageBox.Show(this, "Stop the server before changing its active world.", "Server is running", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        var directory = _store.GetDirectory(profile);
+        if (string.IsNullOrWhiteSpace(directory))
+            return;
+        using var dialog = new WorldManagerForm(profile, directory);
+        dialog.ShowDialog(this);
     }
 
     private void OpenConfigPresets()
