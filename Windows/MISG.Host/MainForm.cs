@@ -677,15 +677,18 @@ public sealed class MainForm : Form
                 _scheduledBackupInProgress = true;
                 _scheduledBackupProfileId = profile.Id;
                 var root = PortablePaths.Root;
-                var backup = await Task.Run(() =>
-                {
-                    var created = BackupService.CreateBackup(profile, directory, root);
-                    BackupService.ApplyRetention(profile, root, 10);
-                    return created;
-                });
+                var backup = await Task.Run(() => BackupService.CreateBackup(profile, directory, root));
                 var updatedSettings = AutomationSettings.Load(root);
                 updatedSettings.ScheduledBackupLastRunByProfile[profile.Id] = DateTimeOffset.UtcNow.ToString("O");
                 AutomationSettings.Save(root, updatedSettings);
+                try
+                {
+                    await Task.Run(() => BackupService.ApplyRetention(profile, root, 10));
+                }
+                catch (Exception retentionError)
+                {
+                    AppendConsole("Backup created, but old-backup cleanup failed for " + profile.Name + ": " + retentionError.Message);
+                }
                 AppendConsole("Scheduled world backup created for " + profile.Name + ": " + Path.GetFileName(backup));
             }
             catch (Exception ex)
