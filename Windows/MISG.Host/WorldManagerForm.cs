@@ -127,7 +127,9 @@ public sealed class WorldManagerForm : Form
                 ?? throw new InvalidDataException("The ZIP does not contain a Minecraft world with level.dat.");
             var worldDirectory = Path.GetDirectoryName(levelFile)!;
             Directory.CreateDirectory(_worldRoot);
-            var name = Path.GetFileName(worldDirectory);
+            var name = string.Equals(Path.GetFullPath(worldDirectory), Path.GetFullPath(temporary), StringComparison.OrdinalIgnoreCase)
+                ? Path.GetFileNameWithoutExtension(picker.FileName)
+                : Path.GetFileName(worldDirectory);
             if (string.IsNullOrWhiteSpace(name))
                 name = "Imported World";
             var destination = Path.Combine(_worldRoot, name);
