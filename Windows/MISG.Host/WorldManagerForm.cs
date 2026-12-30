@@ -46,9 +46,9 @@ public sealed class WorldManagerForm : Form
         RefreshWorlds();
     }
 
-    private void AddButton(string text, int x, int y, Action action)
+    private void AddButton(string text, int x, int y, int width, Action action)
     {
-        var button = new Button { Text = text, Location = new Point(x, y), Size = new Size(112, 36), BackColor = Color.FromArgb(55, 62, 78), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        var button = new Button { Text = text, Location = new Point(x, y), Size = new Size(width, 36), BackColor = Color.FromArgb(55, 62, 78), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
         button.FlatAppearance.BorderSize = 0;
         button.Click += (_, _) => action();
         Controls.Add(button);
