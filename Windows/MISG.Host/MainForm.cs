@@ -231,6 +231,11 @@ public sealed class MainForm : Form
         usbSetupButton.Click += (_, _) => { using var setup = new PortableSetupForm(); setup.ShowDialog(this); };
         actions.Controls.Add(usbSetupButton);
 
+        var monitorButton = MakeButton("Multi-server console", Color.FromArgb(55, 62, 78), Color.White);
+        monitorButton.Size = new Size(165, 42);
+        monitorButton.Click += (_, _) => OpenMultiServerMonitor();
+        actions.Controls.Add(monitorButton);
+
         var serverMenu = new ContextMenuStrip();
         serverMenu.Items.Add("Set as automatic server", null, (_, _) => SetAutomaticServer());
         serverMenu.Items.Add("Rename", null, (_, _) => RenameSelectedServer());
@@ -243,6 +248,7 @@ public sealed class MainForm : Form
         serverMenu.Items.Add("Server properties", null, (_, _) => OpenServerProperties());
         serverMenu.Items.Add("Performance settings", null, (_, _) => OpenServerPerformanceSettings());
         serverMenu.Items.Add("Player manager", null, (_, _) => OpenPlayerManager());
+        serverMenu.Items.Add("Player history", null, (_, _) => OpenPlayerHistory());
         serverMenu.Items.Add("Datapack manager", null, (_, _) => OpenDatapackManager());
         serverMenu.Items.Add("Resource pack settings", null, (_, _) => OpenResourcePackManager());
         serverMenu.Items.Add("Copy server name", null, (_, _) =>
@@ -769,7 +775,11 @@ public sealed class MainForm : Form
         if (_runners.TryGetValue(profile.Id, out var existing))
             return existing;
         var runner = new ServerRunner();
-        runner.Output += line => AppendConsole(profile.Name + ": " + line);
+        runner.Output += line =>
+        {
+            PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);
+            AppendConsole(profile.Name + ": " + line);
+        };
         runner.StateChanged += running => BeginInvoke(new Action(() =>
         {
             if (!running && !runner.StopRequested && runner.ExitCode is not 0)
@@ -952,6 +962,24 @@ public sealed class MainForm : Form
         {
             MessageBox.Show(this, ex.Message, "Delete failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private void OpenPlayerHistory()
+    {
+        if (_profiles.SelectedItem is not ServerProfile profile)
+            return;
+        using var dialog = new PlayerHistoryForm(profile, PortablePaths.Root);
+        dialog.ShowDialog(this);
+    }
+
+    private void OpenMultiServerMonitor()
+    {
+        var active = _profiles.Items.Cast<ServerProfile>()
+            .Where(profile => _runners.TryGetValue(profile.Id, out var runner) && runner.IsRunning)
+            .Select(profile => (profile, _runners[profile.Id]))
+            .ToList();
+        using var dialog = new MultiServerMonitorForm(active);
+        dialog.ShowDialog(this);
     }
 
     private void OpenPlayerManager()
