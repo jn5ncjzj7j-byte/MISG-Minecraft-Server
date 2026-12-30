@@ -788,6 +788,8 @@ public sealed class MainForm : Form
                 }
                 javaExecutable = await JavaRuntimeManager.EnsureRuntimeAsync(profile.JavaMajorVersion, AppendConsole);
             }
+            if (_scheduledBackupProfileId == profile.Id)
+                throw new InvalidOperationException("Wait for the scheduled world backup to finish before starting this server.");
             PortAvailabilityChecker.EnsureAvailable(profile, directory);
             GetRunner(profile).Start(profile, directory, profile.Edition != "Java" || profile.EulaAccepted, javaExecutable);
             UpdateSelection();
