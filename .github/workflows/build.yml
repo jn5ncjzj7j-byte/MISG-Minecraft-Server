@@ -27,12 +27,100 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Detect documentation-only commit
         id: filter
         shell: pwsh
         run: |
-          $changed = @(git diff --name-only HEAD^ HEAD)
+          $base = "${{ github.event.before }}"
+          if ([string]::IsNullOrWhiteSpace($base) -or $base -match '^0+
+          $nonDocs = @($changed | Where-Object { $_ -notin @('README.md', 'README.th.md') })
+          $docsOnly = $changed.Count -gt 0 -and $nonDocs.Count -eq 0
+          "docs_only=$($docsOnly.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: windows-latest
+    env:
+      MISG_SIGNING_CERTIFICATE_PFX_BASE64: ${{ secrets.MISG_SIGNING_CERTIFICATE_PFX_BASE64 }}
+      MISG_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.MISG_SIGNING_CERTIFICATE_PASSWORD }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish portable MISG server app
+        run: dotnet publish Windows/MISG.Host/MISG.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+      - name: Publish Windows USB automation agent
+        run: dotnet publish Windows/MISG.Agent/MISG.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+      - name: Publish standalone MISG USB setup app
+        run: dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o setup-publish
+      - name: Sign Windows executables when a trusted certificate is configured
+        if: ${{ env.MISG_SIGNING_CERTIFICATE_PFX_BASE64 != '' && env.MISG_SIGNING_CERTIFICATE_PASSWORD != '' }}
+        shell: pwsh
+        run: |
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'misg-code-signing.pfx'
+          [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:MISG_SIGNING_CERTIFICATE_PFX_BASE64))
+          $sdkPattern = "$env:ProgramFiles(x86)\Windows Kits\10\bin\*\x64\signtool.exe"
+          $signTool = Get-ChildItem $sdkPattern | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$signTool) { throw 'Windows SDK SignTool was not found.' }
+          $files = @('publish/MISG.Host.exe', 'publish/MISG.Agent.exe', 'setup-publish/MISG.Setup.exe')
+          foreach ($file in $files) {
+            & $signTool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $certificatePath /p $env:MISG_SIGNING_CERTIFICATE_PASSWORD $file
+            if ($LASTEXITCODE -ne 0) { throw "Code signing failed for $file" }
+            & $signTool.FullName verify /pa /v $file
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $file" }
+          }
+          Remove-Item $certificatePath -Force
+      - name: Report unsigned build when no certificate is configured
+        if: ${{ env.MISG_SIGNING_CERTIFICATE_PFX_BASE64 == '' || env.MISG_SIGNING_CERTIFICATE_PASSWORD == '' }}
+        shell: pwsh
+        run: Write-Host 'No signing certificate is configured. This build will remain unsigned.'
+      - name: Verify published app files
+        shell: pwsh
+        run: |
+          $required = @(
+            "publish/MISG.Host.exe",
+            "publish/MISG.Agent.exe",
+            "publish/Assets/logo.png",
+            "publish/Assets/logo.ico",
+            "setup-publish/MISG.Setup.exe"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path $path)) {
+              throw "Required build output is missing: $path"
+            }
+          }
+      - name: Create release package and checksum
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/* -DestinationPath MISG-Minecraft-USB-Windows-x64.zip -CompressionLevel Optimal
+          $hash = (Get-FileHash MISG-Minecraft-USB-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  MISG-Minecraft-USB-Windows-x64.zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+      - name: Upload standalone setup and build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MISG-Windows-Setup-and-Package
+          path: |
+            setup-publish/MISG.Setup.exe
+            MISG-Minecraft-USB-Windows-x64.zip
+            SHA256SUMS.txt
+            publish/
+          if-no-files-found: error
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            setup-publish/MISG.Setup.exe
+            MISG-Minecraft-USB-Windows-x64.zip
+            SHA256SUMS.txt
+) { $base = "HEAD^" }
+          $changed = @(git diff --name-only $base HEAD)
           $nonDocs = @($changed | Where-Object { $_ -notin @('README.md', 'README.th.md') })
           $docsOnly = $changed.Count -gt 0 -and $nonDocs.Count -eq 0
           "docs_only=$($docsOnly.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
