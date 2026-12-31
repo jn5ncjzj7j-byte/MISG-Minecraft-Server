@@ -97,7 +97,8 @@ public static class PortableSetupService
         TryCreateWindowsShortcut(Path.Combine(installDirectory, "MISG USB.lnk"), usbLauncher, installDirectory);
         var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         var startMenu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-        var launcherBody = "@echo off\r\nset \"MISG_EXE=\"\r\nfor %%D in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do if exist \"%%D:\\MISG\\MISG-PORTABLE.ID\" set \"MISG_EXE=%%D:\\MISG\\MISG.Host.exe\"\r\nif not defined MISG_EXE (echo MISG USB was not found. Connect the USB drive and try again. & pause & exit /b 1)\r\nstart \"\" \"%MISG_EXE%\"\r\n";
+        var localExecutable = Path.Combine(installDirectory, "MISG.Host.exe");
+        var launcherBody = "@echo off\r\nset \"MISG_EXE=" + localExecutable + "\"\r\nif not exist \"%MISG_EXE%\" set \"MISG_EXE=\"\r\nfor %%D in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do if not defined MISG_EXE if exist \"%%D:\\MISG\\MISG-PORTABLE.ID\" set \"MISG_EXE=%%D:\\MISG\\MISG.Host.exe\"\r\nif not defined MISG_EXE (echo MISG installation was not found. & pause & exit /b 1)\r\nstart \"\" \"%MISG_EXE%\"\r\n";
         Directory.CreateDirectory(desktop);
         Directory.CreateDirectory(startMenu);
         var desktopLauncher = Path.Combine(desktop, "MISG USB.cmd");
