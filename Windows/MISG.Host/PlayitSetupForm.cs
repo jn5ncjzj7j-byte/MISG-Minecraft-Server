@@ -122,20 +122,12 @@ public sealed class PlayitSetupForm : Form
             await DownloadAndVerifyAsync(guiAsset, guiTemporary);
             File.Move(guiTemporary, AgentPath, true);
 
-            _status.Text = "Opening Playit...";
-            var processName = Path.GetFileNameWithoutExtension(AgentPath);
-            if (Process.GetProcessesByName(processName).Length == 0)
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = AgentPath,
-                    WorkingDirectory = Path.GetDirectoryName(AgentPath)!,
-                    UseShellExecute = true
-                });
-            }
+            _status.Text = "Opening Playit setup...";
+            if (!PlayitAgentService.ConnectIfInstalled())
+                throw new InvalidOperationException("The Playit service is running, but its setup window could not be opened.");
 
-            _status.Text = "Playit service is running. Sign in using the Playit tray app to finish tunnel setup.";
-            MessageBox.Show(this, "The Playit background service is installed and running. Complete sign-in and tunnel setup in the Playit tray app.", "Playit is ready", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _status.Text = "Playit is open. Complete its setup or redeem the displayed code. The window will close after a tunnel address becomes available; the background service will keep running.";
+            MessageBox.Show(this, "Complete Playit setup in the window that just opened. If Playit shows a setup or redeem code, finish that step first. Once a tunnel address is available, MISG will close the Playit window and leave its background service running.", "Finish Playit setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
