@@ -13,6 +13,7 @@ public sealed class WorldManagerForm : Form
 
     public WorldManagerForm(ServerProfile profile, string serverDirectory)
     {
+        ResponsiveLayout.Enable(this);
         _profile = profile;
         _serverDirectory = serverDirectory;
         _worldRoot = profile.Edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase)
