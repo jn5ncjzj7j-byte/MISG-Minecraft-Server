@@ -1216,8 +1216,10 @@ public sealed class MainForm : Form
                 var port = profile is null ? null : NetworkStatusService.GetServerPort(directory, profile.Edition);
                 var localAddress = NetworkStatusService.GetLocalAddress();
                 var serviceRunning = PlayitAgentService.IsServiceRunning();
-                var playitAddress = serviceRunning ? NetworkStatusService.GetPlayitTunnelAddress(port) : null;
-                return (Port: port, LocalAddress: localAddress, ServiceRunning: serviceRunning, PlayitAddress: playitAddress);
+                var tunnelStatus = serviceRunning
+                    ? NetworkStatusService.GetPlayitTunnelStatus(port)
+                    : new NetworkStatusService.PlayitTunnelStatus(false, null);
+                return (Port: port, LocalAddress: localAddress, ServiceRunning: serviceRunning, TunnelStatus: tunnelStatus);
             });
 
             if (IsDisposed || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
@@ -1226,7 +1228,9 @@ public sealed class MainForm : Form
             _localIp.Text = network.LocalAddress is null
                 ? "Local IP: unavailable"
                 : "Local IP: " + network.LocalAddress + (network.Port is null ? "" : ":" + network.Port);
-            _playitIp.Text = "Playit IP: " + (network.PlayitAddress ?? (network.ServiceRunning ? "Waiting for tunnel" : "Not connected"));
+            var playitStatus = network.TunnelStatus.Address ??
+                (!network.ServiceRunning ? "Not connected" : network.TunnelStatus.IsAvailable ? "Waiting for tunnel" : "Status unavailable");
+            _playitIp.Text = "Playit IP: " + playitStatus;
         }
         catch
         {
