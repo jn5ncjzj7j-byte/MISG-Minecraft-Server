@@ -11,7 +11,7 @@ internal sealed class SetupBootstrapForm : Form
 {
     private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-USB";
     private const string PackageName = "MISG-Minecraft-USB-Windows-x64.zip";
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(10) };
+    private static readonly HttpClient Client = CreateHttpClient();
     private readonly TextBox _destination = new();
     private readonly CheckBox _shortcuts = new();
     private readonly Label _status = new();
@@ -110,7 +110,7 @@ internal sealed class SetupBootstrapForm : Form
 
             SetStatus("Connecting to the official MISG release...");
             using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessAsync(response, "GitHub release lookup");
             using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var assets = release.RootElement.GetProperty("assets").EnumerateArray().ToList();
             var package = assets.FirstOrDefault(item => item.GetProperty("name").GetString() == PackageName);
@@ -169,6 +169,28 @@ internal sealed class SetupBootstrapForm : Form
         }
     }
 
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("MISG-Setup/1.0");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+        return client;
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, string operation)
+    {
+        if (response.IsSuccessStatusCode)
+            return;
+
+        var details = await response.Content.ReadAsStringAsync();
+        if (details.Length > 1200)
+            details = details[..1200];
+
+        throw new HttpRequestException(
+            $"{operation} failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}). {details}");
+    }
+
     private static string GetAssetUrl(JsonElement asset)
     {
         var value = asset.GetProperty("browser_download_url").GetString();
@@ -180,7 +202,7 @@ internal sealed class SetupBootstrapForm : Form
     private static async Task DownloadAsync(string url, string destination)
     {
         using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, "Release asset download");
         await using var source = await response.Content.ReadAsStreamAsync();
         await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         await source.CopyToAsync(target);
