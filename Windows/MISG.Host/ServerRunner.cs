@@ -76,8 +76,8 @@ public sealed class ServerRunner
         ExitCode = null;
         StartedAt = DateTime.Now;
         _process = new Process { StartInfo = start, EnableRaisingEvents = true };
-        _process.OutputDataReceived += (_, e) => { if (e.Data is not null) { _metrics.ObserveOutput(e.Data); Output?.Invoke(e.Data); } };
-        _process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { _metrics.ObserveOutput(e.Data); Output?.Invoke(e.Data); } };
+        _process.OutputDataReceived += (_, e) => { if (e.Data is not null) { Output?.Invoke(e.Data); } };
+        _process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { Output?.Invoke(e.Data); } };
         _process.Exited += (_, _) =>
         {
             try { ExitCode = _process?.ExitCode; } catch { }
