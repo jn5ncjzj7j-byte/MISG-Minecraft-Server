@@ -11,7 +11,7 @@ public static class CrossplayInstaller
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(8) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("MISG-Minecraft-USB/1.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("MISG-Minecraft-Server-Manager/1.0");
         return client;
     }
 
