@@ -459,6 +459,7 @@ public sealed class ModrinthDownloaderForm : Form
                 }
             }
 
+            var previouslyInstalled = LoadInstalledAddons();
             for (var index = 0; index < resolution.Files.Count; index++)
             {
                 var item = resolution.Files[index];
@@ -466,6 +467,16 @@ public sealed class ModrinthDownloaderForm : Form
                 var stagedPath = Path.Combine(stagingDirectory, index.ToString("D4") + "-" + safeFileName);
                 var destination = Path.Combine(destinationDirectory, safeFileName);
                 File.Move(stagedPath, destination, true);
+
+                var previous = previouslyInstalled.FirstOrDefault(entry =>
+                    entry.ProjectId.Equals(item.ProjectId, StringComparison.OrdinalIgnoreCase));
+                if (previous is not null && !previous.FileName.Equals(safeFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var previousPath = Path.Combine(destinationDirectory, Path.GetFileName(previous.FileName));
+                    if (File.Exists(previousPath))
+                        File.Delete(previousPath);
+                }
+
                 SaveInstalledAddon(new InstalledAddon(item.ProjectId, item.Name, item.VersionId, item.VersionNumber, safeFileName, Loader));
             }
 
@@ -585,7 +596,9 @@ public sealed class ModrinthDownloaderForm : Form
                 return;
             }
 
-            var installedItem = installed.FirstOrDefault(entry => entry.ProjectId.Equals(item.ProjectId, StringComparison.OrdinalIgnoreCase));
+            var installedItem = installed.FirstOrDefault(entry =>
+                entry.ProjectId.Equals(item.ProjectId, StringComparison.OrdinalIgnoreCase) &&
+                IsAddonFilePresent(entry));
             var alreadyInstalled = installedItem is not null &&
                 installedItem.VersionId.Equals(item.VersionId, StringComparison.OrdinalIgnoreCase);
 
@@ -642,7 +655,9 @@ public sealed class ModrinthDownloaderForm : Form
                     if (!string.IsNullOrWhiteSpace(targetProjectId))
                     {
                         var planned = resolved.TryGetValue(targetProjectId, out var plannedItem);
-                        var installedMatch = installed.FirstOrDefault(entry => entry.ProjectId.Equals(targetProjectId, StringComparison.OrdinalIgnoreCase));
+                        var installedMatch = installed.FirstOrDefault(entry =>
+                            entry.ProjectId.Equals(targetProjectId, StringComparison.OrdinalIgnoreCase) &&
+                            IsAddonFilePresent(entry));
                         var versionMatches = string.IsNullOrWhiteSpace(dependency.VersionId) ||
                             (planned && plannedItem!.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase)) ||
                             (installedMatch is not null && installedMatch.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase));
@@ -678,7 +693,9 @@ public sealed class ModrinthDownloaderForm : Form
                     continue;
 
                 var planned = resolved.TryGetValue(targetProjectId, out var plannedItem);
-                var installedMatch = installed.FirstOrDefault(entry => entry.ProjectId.Equals(targetProjectId, StringComparison.OrdinalIgnoreCase));
+                var installedMatch = installed.FirstOrDefault(entry =>
+                    entry.ProjectId.Equals(targetProjectId, StringComparison.OrdinalIgnoreCase) &&
+                    IsAddonFilePresent(entry));
                 var versionMatches = string.IsNullOrWhiteSpace(dependency.VersionId) ||
                     (planned && plannedItem!.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase)) ||
                     (installedMatch is not null && installedMatch.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase));
@@ -710,6 +727,13 @@ public sealed class ModrinthDownloaderForm : Form
         {
         }
         return new List<InstalledAddon>();
+    }
+
+    private bool IsAddonFilePresent(InstalledAddon addon)
+    {
+        var directory = Path.Combine(_serverDirectory, _plugins ? "plugins" : "mods");
+        var fileName = Path.GetFileName(addon.FileName);
+        return !string.IsNullOrWhiteSpace(fileName) && File.Exists(Path.Combine(directory, fileName));
     }
 
     private void SaveInstalledAddon(InstalledAddon addon)
