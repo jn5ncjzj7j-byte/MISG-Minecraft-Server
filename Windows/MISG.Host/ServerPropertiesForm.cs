@@ -5,6 +5,7 @@ namespace MISG.Host;
 public sealed class ServerPropertiesForm : Form
 {
     private readonly string _propertiesPath;
+    private readonly string _allowListProperty;
     private readonly DataGridView _grid = new();
     private readonly TextBox _search = new();
     private readonly List<string> _originalLines;
@@ -16,8 +17,9 @@ public sealed class ServerPropertiesForm : Form
     {
         ResponsiveLayout.Enable(this);
         _propertiesPath = Path.Combine(serverDirectory, "server.properties");
+        _allowListProperty = edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase) ? "allow-list" : "white-list";
         if (!File.Exists(_propertiesPath))
-            File.WriteAllText(_propertiesPath, "white-list=false" + Environment.NewLine);
+            File.WriteAllText(_propertiesPath, _allowListProperty + "=false" + Environment.NewLine);
         _originalLines = File.ReadAllLines(_propertiesPath).ToList();
         foreach (var line in _originalLines)
         {
@@ -27,8 +29,8 @@ public sealed class ServerPropertiesForm : Form
             var split = trimmed.IndexOf('=');
             _values[trimmed[..split]] = trimmed[(split + 1)..];
         }
-        if (!_values.TryGetValue("white-list", out var whitelistValue) || string.IsNullOrWhiteSpace(whitelistValue))
-            _values["white-list"] = "false";
+        if (!_values.TryGetValue(_allowListProperty, out var allowListValue) || string.IsNullOrWhiteSpace(allowListValue))
+            _values[_allowListProperty] = "false";
 
         Text = edition + " Server Settings";
         Size = new Size(900, 680);
@@ -159,8 +161,8 @@ public sealed class ServerPropertiesForm : Form
             }
             foreach (var item in values.Where(item => !written.Contains(item.Key)))
                 output.Add(item.Key + "=" + item.Value);
-            if (!values.ContainsKey("white-list"))
-                output.Add("white-list=false");
+            if (!values.ContainsKey(_allowListProperty))
+                output.Add(_allowListProperty + "=false");
             File.WriteAllLines(_propertiesPath, output);
             DialogResult = DialogResult.OK;
             Close();
