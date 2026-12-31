@@ -2,7 +2,7 @@ using System.Drawing;
 
 namespace MISG.Host;
 
-internal static class ResponsiveLayout
+public static class ResponsiveLayout
 {
     private sealed record ControlState(Rectangle Bounds, float FontSize, AnchorStyles Anchor, DockStyle Dock);
 
