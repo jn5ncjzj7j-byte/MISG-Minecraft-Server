@@ -24,14 +24,14 @@ public static class PortableSetupService
             dataSource = Path.Combine(source, "data");
         if (Directory.Exists(dataSource) && !string.Equals(Path.GetFullPath(dataSource), Path.GetFullPath(Path.Combine(target, "data")), StringComparison.OrdinalIgnoreCase))
             CopyDirectory(dataSource, Path.Combine(target, "data"));
-        File.WriteAllText(Path.Combine(target, "MISG-PORTABLE.ID"), "MISG Minecraft Server USB");
+        File.WriteAllText(Path.Combine(target, "MISG-PORTABLE.ID"), "MISG Minecraft Server Portable");
         File.WriteAllText(Path.Combine(target, "misg.settings"), target);
         if (createShortcuts)
             CreateLaunchers(target);
 
         var executable = Path.Combine(target, "MISG.Host.exe");
         if (!File.Exists(executable))
-            throw new FileNotFoundException("MISG executable was not copied to the USB.", executable);
+            throw new FileNotFoundException("MISG executable was not copied to the destination folder.", executable);
 
         return executable;
     }
@@ -44,7 +44,7 @@ public static class PortableSetupService
         if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase) ||
             target.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
             source.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Choose two different USB locations.");
+            throw new InvalidOperationException("Choose two different storage locations.");
 
         if (!File.Exists(Path.Combine(source, "MISG-PORTABLE.ID")) &&
             !File.Exists(Path.Combine(source, "MISG.Host.exe")))
@@ -62,7 +62,7 @@ public static class PortableSetupService
             if (Directory.Exists(oldData) && !string.Equals(Path.GetFullPath(oldData), Path.GetFullPath(Path.Combine(source, "data")), StringComparison.OrdinalIgnoreCase))
                 CopyDirectory(oldData, Path.Combine(target, "data"));
         }
-        File.WriteAllText(Path.Combine(target, "MISG-PORTABLE.ID"), "MISG Minecraft Server USB");
+        File.WriteAllText(Path.Combine(target, "MISG-PORTABLE.ID"), "MISG Minecraft Server Portable");
         File.WriteAllText(Path.Combine(target, "misg.settings"), target);
         if (createShortcuts)
             CreateLaunchers(target);
@@ -93,6 +93,7 @@ public static class PortableSetupService
     {
         var executable = Path.Combine(installDirectory, "MISG.Host.exe");
         var iconPath = Path.Combine(installDirectory, "Assets", "logo.ico");
+        var iconLocation = File.Exists(iconPath) ? iconPath : executable;
         if (!File.Exists(executable))
             throw new FileNotFoundException("MISG executable was not found for shortcut creation.", executable);
 
@@ -101,9 +102,9 @@ public static class PortableSetupService
         Directory.CreateDirectory(desktop);
         Directory.CreateDirectory(startMenu);
 
-        TryCreateWindowsShortcut(Path.Combine(installDirectory, "MISG.lnk"), executable, installDirectory, iconPath);
-        TryCreateWindowsShortcut(Path.Combine(desktop, "MISG.lnk"), executable, installDirectory, iconPath);
-        TryCreateWindowsShortcut(Path.Combine(startMenu, "MISG.lnk"), executable, installDirectory, iconPath);
+        TryCreateWindowsShortcut(Path.Combine(installDirectory, "MISG.lnk"), executable, installDirectory, iconLocation);
+        TryCreateWindowsShortcut(Path.Combine(desktop, "MISG.lnk"), executable, installDirectory, iconLocation);
+        TryCreateWindowsShortcut(Path.Combine(startMenu, "MISG.lnk"), executable, installDirectory, iconLocation);
     }
 
     private static void TryCreateWindowsShortcut(string shortcutPath, string executablePath, string workingDirectory, string iconPath)
@@ -128,9 +129,10 @@ public static class PortableSetupService
         try
         {
             dynamic shortcut = shell.GetType().InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath })!;
-            shortcut.TargetPath = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
-            shortcut.Arguments = "/c \"" + launcherPath + "\"";
+            shortcut.TargetPath = executablePath;
+            shortcut.Arguments = "";
             shortcut.WorkingDirectory = workingDirectory;
+            shortcut.IconLocation = iconPath;
             shortcut.Description = "Launch MISG from its selected storage folder";
             shortcut.Save();
         }
