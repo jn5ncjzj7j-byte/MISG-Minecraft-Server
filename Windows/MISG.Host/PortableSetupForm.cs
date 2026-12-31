@@ -194,7 +194,7 @@ public sealed class PortableSetupForm : Form
             _status.Text = "Copying MISG and its data to the destination folder...";
             PortableSetupService.CopyUsbToUsb(_source.Text, _destination.Text, _shortcuts.Checked);
             _status.Text = "MISG copy completed.";
-            MessageBox.Show(this, "MISG was copied to the destination folder. Check that the files are present before removing the source USB.", "Copy complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "MISG was copied to the destination folder. Verify the copied files before disconnecting or deleting the source folder.", "Copy complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
