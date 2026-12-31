@@ -19,7 +19,7 @@ public sealed class BackupManagerForm : Form
         _root = root;
         Text = "World backups · " + profile.Name;
         Size = new Size(620, 490);
-        MinimumSize = new Size(540, 360);
+        MinimumSize = new Size(620, 490);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
