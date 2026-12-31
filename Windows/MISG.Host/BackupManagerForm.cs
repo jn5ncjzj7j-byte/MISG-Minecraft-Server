@@ -12,6 +12,7 @@ public sealed class BackupManagerForm : Form
 
     public BackupManagerForm(ServerProfile profile, string serverDirectory, string root, bool restoreOnly)
     {
+        MISG.Host.ResponsiveLayout.Enable(this);
         _profile = profile;
         _serverDirectory = serverDirectory;
         _root = root;
