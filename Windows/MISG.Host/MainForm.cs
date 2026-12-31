@@ -1161,9 +1161,9 @@ public sealed class MainForm : Form
         var directory = _store.GetDirectory(profile);
         if (string.IsNullOrWhiteSpace(directory))
             return;
-        using var dialog = new ResourcePackManagerForm(directory);
+        using var dialog = new ModrinthPackBrowserForm(profile, directory, false);
         if (dialog.ShowDialog(this) == DialogResult.OK)
-            AppendConsole("Saved resource-pack settings for " + profile.Name + ".");
+            AppendConsole("Applied a Modrinth resource pack for " + profile.Name + ".");
     }
 
     private void OpenDatapackManager()
@@ -1178,7 +1178,7 @@ public sealed class MainForm : Form
         var directory = _store.GetDirectory(profile);
         if (string.IsNullOrWhiteSpace(directory))
             return;
-        using var dialog = new DatapackManagerForm(profile, directory);
+        using var dialog = new ModrinthPackBrowserForm(profile, directory, true);
         dialog.ShowDialog(this);
     }
 
