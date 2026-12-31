@@ -35,7 +35,7 @@ internal sealed class SetupBootstrapForm : Form
         if (File.Exists(iconPath))
             Icon = new Icon(iconPath);
 
-        Controls.Add(new Label { Text = "MISG Setup", Font = new Font("Segoe UI", 23, FontStyle.Bold), AutoSize = true, Location = new Point(28, 28) });
+        Controls.Add(new Label { Text = "MISG Minecraft Server Manager", Font = new Font("Segoe UI", 23, FontStyle.Bold), AutoSize = true, Location = new Point(28, 28) });
         Controls.Add(new Label { Text = "Install MISG and choose a folder on this PC, an external drive, or a USB drive for your server data.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(30, 82) });
         Controls.Add(new Label { Text = "Choose destination folder", AutoSize = true, Location = new Point(30, 132) });
         Controls.Add(new Label { Text = "Storage space: at least 2 GB free for a small setup; 8 GB or more is recommended. Large worlds, mods and backups need extra space.", ForeColor = Color.FromArgb(255, 205, 120), AutoSize = false, Location = new Point(30, 245), Size = new Size(560, 30) });
