@@ -16,6 +16,9 @@ public sealed class PlayerManagementForm : Form
         _sendCommand = sendCommand;
         Text = "Player manager";
         Size = new Size(520, 330);
+        MinimumSize = new Size(520, 330);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
