@@ -19,6 +19,8 @@ public sealed class ModrinthDownloaderForm : Form
     private readonly bool _plugins;
     private string Loader => _plugins ? "paper" : _profile.ServerSoftware.ToLowerInvariant();
     private readonly Dictionary<string, Bitmap> _icons = new();
+    private readonly HashSet<string> _iconLoads = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _iconLoadLimiter = new(4);
     private readonly Color _surface = Color.FromArgb(24, 30, 42);
     private readonly Color _muted = Color.FromArgb(155, 166, 188);
 
@@ -156,6 +158,7 @@ public sealed class ModrinthDownloaderForm : Form
             e.Graphics.DrawImage(icon, iconRect);
         else
         {
+            RequestProjectIcon(project);
             using var initialBrush = new SolidBrush(Color.White);
             using var initialFont = new Font("Segoe UI", 22, FontStyle.Bold);
             var initial = string.IsNullOrWhiteSpace(project.Title) ? "?" : project.Title[..1].ToUpperInvariant();
@@ -210,7 +213,6 @@ public sealed class ModrinthDownloaderForm : Form
             _status.Text = _results.Items.Count == 0
                 ? "No compatible results. Try another search or check the loader and game version."
                 : $"Found {_results.Items.Count} compatible projects.";
-            _ = LoadProjectIconsAsync(_results.Items.Cast<ModrinthProject>().ToList());
         }
         catch (Exception ex)
         {
@@ -222,43 +224,54 @@ public sealed class ModrinthDownloaderForm : Form
         }
     }
 
-    private async Task LoadProjectIconsAsync(IReadOnlyList<ModrinthProject> projects)
+    private void RequestProjectIcon(ModrinthProject project)
     {
-        using var limiter = new SemaphoreSlim(6);
-        var downloads = projects.Select(async project =>
+        if (string.IsNullOrWhiteSpace(project.IconUrl) ||
+            !Uri.TryCreate(project.IconUrl, UriKind.Absolute, out var iconUri) ||
+            iconUri.Scheme != Uri.UriSchemeHttps ||
+            _icons.ContainsKey(project.Id) ||
+            !_iconLoads.Add(project.Id))
+            return;
+
+        _ = LoadProjectIconAsync(project);
+    }
+
+    private async Task LoadProjectIconAsync(ModrinthProject project)
+    {
+        Bitmap? bitmap = null;
+        try
         {
-            if (string.IsNullOrWhiteSpace(project.IconUrl) || _icons.ContainsKey(project.Id))
-                return (project.Id, Bitmap: (Bitmap?)null);
-            await limiter.WaitAsync();
+            await _iconLoadLimiter.WaitAsync();
             try
             {
-                var bytes = await Client.GetByteArrayAsync(project.IconUrl);
-                using var stream = new MemoryStream(bytes);
+                using var response = await Client.GetAsync(project.IconUrl, HttpCompletionOption.ResponseHeadersRead);
+                response.EnsureSuccessStatusCode();
+                if (response.Content.Headers.ContentLength is long length && length > 2 * 1024 * 1024)
+                    return;
+
+                await using var stream = await response.Content.ReadAsStreamAsync();
                 using var source = Image.FromStream(stream);
-                return (project.Id, Bitmap: new Bitmap(source, new Size(64, 64)));
-            }
-            catch
-            {
-                return (project.Id, Bitmap: (Bitmap?)null);
+                bitmap = new Bitmap(source, new Size(64, 64));
             }
             finally
             {
-                limiter.Release();
+                _iconLoadLimiter.Release();
             }
-        }).ToArray();
-        for (var index = 0; index < downloads.Length; index++)
+
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            _icons[project.Id] = bitmap;
+            bitmap = null;
+            _results.Invalidate();
+        }
+        catch
         {
-            var result = await downloads[index];
-            if (IsDisposed)
-            {
-                result.Bitmap?.Dispose();
-                continue;
-            }
-            if (result.Bitmap is not null)
-            {
-                _icons[result.Id] = result.Bitmap;
-                _results.Invalidate();
-            }
+        }
+        finally
+        {
+            bitmap?.Dispose();
+            _iconLoads.Remove(project.Id);
         }
     }
 
