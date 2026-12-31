@@ -11,6 +11,7 @@ public sealed class ResourcePackManagerForm : Form
 
     public ResourcePackManagerForm(string serverDirectory)
     {
+        ResponsiveLayout.Enable(this);
         _propertiesPath = Path.Combine(serverDirectory, "server.properties");
         Text = "Server resource pack";
         Size = new Size(620, 360);
