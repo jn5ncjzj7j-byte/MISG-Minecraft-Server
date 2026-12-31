@@ -1,10 +1,10 @@
-# MISG Minecraft Server USB
+# MISG Minecraft Server Manager
 
 See [CHANGELOG.md](CHANGELOG.md) for release changes and version history.
 
 > **Language:** [English](README.md) · [ภาษาไทย](README.th.md)
 
-A portable Windows application for hosting Minecraft Java Edition, Bedrock Edition, or both from a USB drive or any folder on your PC.
+A Windows application for creating and managing Minecraft Java Edition, Bedrock Edition, or crossplay servers. Choose where server files and data are stored: a folder on your PC, an external drive, or a USB drive.
 
 <details>
 <summary>Current status</summary>
@@ -56,9 +56,9 @@ macOS is not currently planned. iOS and iPadOS are separate app platforms and ar
 <summary>Requirements</summary>
 
 <details>
-<summary>Storage space (USB or local drive)</summary>
+<summary>Storage space (PC, external, or USB drive)</summary>
 
-| USB capacity | Recommendation |
+| Available space | Recommendation |
 |---|---|
 | 2 GB free space | Minimum starting point for the app and a small, fresh server. Larger worlds or extra software may need more. |
 | 8 GB free space or more | Recommended for normal use with a server and some world data. |
@@ -78,7 +78,7 @@ Use a USB 3.0 or faster drive. A portable SSD is preferable for large worlds and
 | Operating system | Windows 10/11, 64-bit | Windows 11, 64-bit |
 | CPU | Modern 2-core CPU | Modern 4-core CPU or better |
 | RAM | 4 GB | 8–16 GB |
-| Storage | USB drive with free space | USB 3.0 or portable SSD |
+| Storage | Local SSD or external drive | SSD or USB 3.0+ drive |
 | Network | Stable internet or local network | Wired Ethernet |
 
 </details>
@@ -99,9 +99,9 @@ A versioned GitHub Release must be published for the bootstrap installer to find
 </details>
 
 <details>
-<summary>Portable USB layout</summary>
+<summary>Server storage layout</summary>
 
-The application and its data are stored on the USB:
+The application and its data are stored in the location you choose. This can be a folder on the PC, an external drive, or a USB drive:
 
 ```
 MISG/
@@ -115,7 +115,7 @@ MISG/
     config/
 ```
 
-Stop the server and wait for it to exit before ejecting the USB.
+If you use a removable drive, stop the server and wait for it to exit before safely ejecting the drive.
 
 </details>
 
@@ -196,7 +196,7 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 <details>
 <summary>Disclaimer</summary>
 
-MISG Minecraft Server USB is an independent community project and is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Microsoft.
+MISG Minecraft Server Manager is an independent community project and is not affiliated with or endorsed by Mojang or Microsoft. Minecraft is a trademark of Microsoft.
 
 </details>
 
