@@ -27,7 +27,7 @@ public sealed class ServerPropertiesForm : Form
             var split = trimmed.IndexOf('=');
             _values[trimmed[..split]] = trimmed[(split + 1)..];
         }
-        if (!_values.ContainsKey("white-list"))
+        if (!_values.TryGetValue("white-list", out var whitelistValue) || string.IsNullOrWhiteSpace(whitelistValue))
             _values["white-list"] = "false";
 
         Text = edition + " Server Settings";
