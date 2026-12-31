@@ -33,7 +33,7 @@ internal sealed class SetupBootstrapForm : Form
         if (File.Exists(iconPath))
             Icon = new Icon(iconPath);
 
-        Controls.Add(new Label { Text = "MISG USB Setup", Font = new Font("Segoe UI", 23, FontStyle.Bold), AutoSize = true, Location = new Point(28, 28) });
+        Controls.Add(new Label { Text = "MISG Setup", Font = new Font("Segoe UI", 23, FontStyle.Bold), AutoSize = true, Location = new Point(28, 28) });
         Controls.Add(new Label { Text = "Download and install MISG to a USB drive or any folder on this PC.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(30, 82) });
         Controls.Add(new Label { Text = "Choose destination folder", AutoSize = true, Location = new Point(30, 132) });
         Controls.Add(new Label { Text = "Storage space: at least 2 GB free for a small setup; 8 GB or more is recommended. Large worlds, mods and backups need extra space.", ForeColor = Color.FromArgb(255, 205, 120), AutoSize = false, Location = new Point(30, 245), Size = new Size(560, 30) });
@@ -49,7 +49,7 @@ internal sealed class SetupBootstrapForm : Form
         browse.Click += (_, _) => BrowseDestination();
         Controls.Add(browse);
 
-        _shortcuts.Text = "Create Desktop, Start Menu and USB shortcuts";
+        _shortcuts.Text = "Create Desktop, Start Menu and installation-folder shortcuts";
         _shortcuts.Checked = true;
         _shortcuts.AutoSize = true;
         _shortcuts.Location = new Point(30, 218);
@@ -109,7 +109,7 @@ internal sealed class SetupBootstrapForm : Form
     {
         if (string.IsNullOrWhiteSpace(_destination.Text))
         {
-            MessageBox.Show(this, "Please choose a destination folder first.", "MISG USB Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Please choose a destination folder first.", "MISG Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -158,19 +158,21 @@ internal sealed class SetupBootstrapForm : Form
                     throw new InvalidDataException("The downloaded package failed SHA-256 verification. Nothing was installed.");
             }
 
-            SetProgress(72, "Verifying package and extracting files...");
+            SetProgress(70, "Verifying package integrity...");
+            SetProgress(74, "Extracting installation files...");
             Directory.CreateDirectory(extract);
             ZipFile.ExtractToDirectory(archive, extract);
             if (!File.Exists(Path.Combine(extract, "MISG.Host.exe")))
                 throw new InvalidDataException("The package is missing MISG.Host.exe.");
 
-            SetProgress(88, "Installing MISG and creating shortcuts...");
+            SetProgress(86, "Copying MISG into the selected folder...");
             PortableSetupService.CopyUsbToUsb(extract, _destination.Text, _shortcuts.Checked);
             var installedExe = Path.Combine(_destination.Text, "MISG", "MISG.Host.exe");
             if (!File.Exists(installedExe))
                 throw new FileNotFoundException("MISG was not found after installation.");
 
-            SetProgress(100, "Installation completed successfully.");
+            SetProgress(97, "Checking installed files and shortcuts...");
+            SetProgress(100, "Installation completed successfully. Setup is closing...");
             MessageBox.Show(this, "MISG has been installed successfully. Setup will now close.", "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Close();
         }
