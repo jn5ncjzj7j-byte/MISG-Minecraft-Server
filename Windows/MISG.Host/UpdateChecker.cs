@@ -39,9 +39,11 @@ internal static class UpdateChecker
                 return;
 
             var tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
-            var remoteVersion = ParseVersion(tag);
-            var localVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
-            if (remoteVersion <= localVersion || tag == _lastPromptedVersion)
+            if (!TryParseVersion(tag, out var remoteVersion))
+                return;
+
+            var localVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0, 0);
+            if (remoteVersion <= NormalizeVersion(localVersion) || tag == _lastPromptedVersion)
                 return;
 
             _lastPromptedVersion = tag;
@@ -49,8 +51,9 @@ internal static class UpdateChecker
             if (prompt.ShowDialog() == DialogResult.OK)
                 await DownloadAndLaunchAsync(root);
         }
-        catch
+        catch (Exception ex)
         {
+            MessageBox.Show($"MISG could not check or install the update.\\n\\n{ex.Message}", "MISG Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {
@@ -135,10 +138,18 @@ internal static class UpdateChecker
         return uri.ToString();
     }
 
-    private static Version ParseVersion(string tag)
+    private static bool TryParseVersion(string tag, out Version version)
     {
-        var value = tag.TrimStart('v', 'V');
-        return Version.TryParse(value, out var version) ? version : new Version(0, 0);
+        version = new Version(0, 0, 0, 0);
+        var value = tag.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(value, @"^[vV]?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"))
+            return false;
+        return Version.TryParse(value.TrimStart('v', 'V'), out version);
+    }
+
+    private static Version NormalizeVersion(Version version)
+    {
+        return new Version(version.Major, Math.Max(0, version.Minor), Math.Max(0, version.Build), Math.Max(0, version.Revision));
     }
 
     private static HttpClient CreateClient()
@@ -151,39 +162,73 @@ internal static class UpdateChecker
 
     private const string UpdateScript = """
 param([int]$ProcessId, [string]$Source, [string]$Destination, [string]$Executable, [string]$Work)
+$ErrorActionPreference = 'Stop'
+$backup = Join-Path $Work 'backup'
+$created = [System.Collections.Generic.List[string]]::new()
+$protected = @('worlds', 'backups', 'logs', 'config', 'profiles', 'runtimes', 'downloads')
+function Copy-WithRetry([string]$From, [string]$To) {
+    $lastError = $null
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            Copy-Item -LiteralPath $From -Destination $To -Force -ErrorAction Stop
+            return
+        }
+        catch {
+            $lastError = $_
+            Start-Sleep -Milliseconds (300 * $attempt)
+        }
+    }
+    throw $lastError
+}
 try {
     Wait-Process -Id $ProcessId -ErrorAction SilentlyContinue
-    $backup = Join-Path $Work 'backup'
     New-Item -ItemType Directory -Path $backup -Force | Out-Null
-    $files = Get-ChildItem -LiteralPath $Source -File -Recurse
+    $files = @(Get-ChildItem -LiteralPath $Source -File -Recurse -ErrorAction Stop)
+    foreach ($file in $files) {
+        $relative = $file.FullName.Substring($Source.Length).TrimStart([IO.Path]::DirectorySeparatorChar)
+        $segments = $relative -split '[\\\\/]'
+        if ($segments | Where-Object { $protected -contains $_.ToLowerInvariant() }) {
+            throw "Update package contains protected server data path: $relative"
+        }
+        $target = Join-Path $Destination $relative
+        if (Test-Path -LiteralPath $target -PathType Leaf) {
+            $saved = Join-Path $backup $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $saved) -Force | Out-Null
+            Copy-WithRetry $target $saved
+        }
+    }
     foreach ($file in $files) {
         $relative = $file.FullName.Substring($Source.Length).TrimStart([IO.Path]::DirectorySeparatorChar)
         $target = Join-Path $Destination $relative
-        $saved = Join-Path $backup $relative
-        if (Test-Path -LiteralPath $target) {
-            New-Item -ItemType Directory -Path (Split-Path -Parent $saved) -Force | Out-Null
-            Copy-Item -LiteralPath $target -Destination $saved -Force
+        if (-not (Test-Path -LiteralPath $target)) {
+            $created.Add($target)
         }
+        New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+        Copy-WithRetry $file.FullName $target
     }
-    try {
-        foreach ($file in $files) {
-            $relative = $file.FullName.Substring($Source.Length).TrimStart([IO.Path]::DirectorySeparatorChar)
-            $target = Join-Path $Destination $relative
-            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-            Copy-Item -LiteralPath $file.FullName -Destination $target -Force
-        }
+    Start-Process -FilePath $Executable -ErrorAction Stop
+}
+catch {
+    $failure = $_
+    foreach ($target in $created) {
+        Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
     }
-    catch {
+    if (Test-Path -LiteralPath $backup) {
         Get-ChildItem -LiteralPath $backup -File -Recurse | ForEach-Object {
             $relative = $_.FullName.Substring($backup.Length).TrimStart([IO.Path]::DirectorySeparatorChar)
             $target = Join-Path $Destination $relative
             New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-            Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+            Copy-WithRetry $_.FullName $target
         }
-        Start-Process -FilePath $Executable
-        throw
     }
-    Start-Process -FilePath $Executable
+    try {
+        Start-Process -FilePath $Executable -ErrorAction Stop
+    }
+    catch {
+        "Rollback relaunch failed: $($_.Exception.Message)" | Out-File -LiteralPath (Join-Path $Work 'update.log') -Append -Encoding utf8
+    }
+    "Update failed: $($failure.Exception.Message)" | Out-File -LiteralPath (Join-Path $Work 'update.log') -Append -Encoding utf8
+    exit 1
 }
 finally {
     Start-Sleep -Seconds 2
