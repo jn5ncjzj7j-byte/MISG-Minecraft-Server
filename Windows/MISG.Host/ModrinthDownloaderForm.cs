@@ -24,6 +24,7 @@ public sealed class ModrinthDownloaderForm : Form
 
     public ModrinthDownloaderForm(ServerProfile profile, string serverDirectory)
     {
+        MISG.Host.ResponsiveLayout.Enable(this);
         _profile = profile;
         _serverDirectory = serverDirectory;
         _plugins = profile.ServerSoftware.Equals("Paper", StringComparison.OrdinalIgnoreCase) || profile.ServerSoftware.Equals("Purpur", StringComparison.OrdinalIgnoreCase);
