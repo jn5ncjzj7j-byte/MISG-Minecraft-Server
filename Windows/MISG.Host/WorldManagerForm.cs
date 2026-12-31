@@ -64,10 +64,11 @@ public sealed class WorldManagerForm : Form
                 _worlds.Items.Add(new DirectoryInfo(directory));
         }
         var active = GetActiveWorldName();
-        foreach (var item in _worlds.Items.Cast<DirectoryInfo>())
-            if (item.Name.Equals(active, StringComparison.OrdinalIgnoreCase))
-                _worlds.SelectedItem = item;
         _worlds.DisplayMember = "Name";
+        var activeWorld = _worlds.Items.Cast<DirectoryInfo>()
+            .FirstOrDefault(item => item.Name.Equals(active, StringComparison.OrdinalIgnoreCase));
+        if (activeWorld is not null)
+            _worlds.SelectedItem = activeWorld;
         _status.Text = _worlds.Items.Count + " world folder(s) found. Active world: " + active;
     }
 
