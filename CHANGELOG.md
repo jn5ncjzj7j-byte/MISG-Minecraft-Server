@@ -4,30 +4,31 @@ All notable changes to MISG are documented here.
 
 ## [Unreleased]
 
-### Fixed
-- Reworked the Minecraft server setup window so its form fields, version search, progress indicator, and install controls fit the available client area.
-- Added automatic scrolling as a fallback when other MISG windows contain controls outside the visible area, keeping clipped actions reachable.
-
-
 ### Added
 - Automatic GitHub stable-release checks every 60 seconds with an Update now prompt.
 - Verified release-package download using the published SHA-256 checksum.
 - Automatic launch of MISG after Setup completes installation.
 
 ### Changed
-- Reworked responsive resizing to preserve control anchors and let TableLayoutPanel and FlowLayoutPanel manage their own child layout.
+- Removed custom proportional control positioning and sizing from the shared responsive layout helper. WinForms now handles Anchor, Dock, TableLayoutPanel, FlowLayoutPanel, and DPI layout natively.
+- Increased minimum window sizes on dialogs whose fixed-position action controls were clipped at their previous minimum sizes.
+- Made the player manager a fixed-size dialog and added a minimum size to the datapack manager.
 - Release builds now stamp the application version from the Git tag so the updater can compare installed and published versions.
 - Setup now starts the installed MISG application before closing.
 
 ### Fixed
+- Prevented the shared resize handler from overriding native WinForms layout after resize, which could move controls into overlapping positions and make buttons unreachable.
+- Kept backup, automation, preset, multi-server, player-history, server-properties, world-manager, datapack, and player-management controls within their supported window sizes.
+- Reworked the Minecraft server setup window so its form fields, version search, progress indicator, and install controls fit the available client area.
 - Restored the Windows Host project definition so MSBuild can load and publish MISG.Host.
 - Corrected stable release tag parsing so the updater recognizes standard major.minor.patch versions.
 
 ### Verification
 - Source changes are committed on the feature branch.
-- CI must pass before merging.
-- Automatic update, rollback, Setup launch, and responsive resizing still require Windows runtime verification.
-- Responsive layout adjusts control geometry; text font sizes are not currently scaled with the window.
+- Windows CI is pending.
+- Manual Windows runtime testing is still required, including window resizing and 100%, 125%, 150%, and 200% DPI settings.
+- Automatic update, rollback, and Setup launch still require Windows runtime verification.
+- The shared helper now delegates control layout to WinForms; it does not automatically convert every fixed-position screen into a scrollable layout.
 
 ## [0.4.0] - 2026-12-31
 
