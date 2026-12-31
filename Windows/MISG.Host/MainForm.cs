@@ -23,6 +23,7 @@ public sealed class MainForm : Form
     private bool _scheduledRestartInProgress;
     private bool _scheduledBackupInProgress;
     private DateTime _lastNetworkRefresh = DateTime.MinValue;
+    private bool _networkRefreshInProgress;
     private string? _scheduledBackupProfileId;
     private readonly Button _modsButton = new();
     private readonly Button _settingsButton = new();
@@ -1185,7 +1186,7 @@ public sealed class MainForm : Form
     {
         if (DateTime.UtcNow - _lastNetworkRefresh >= TimeSpan.FromSeconds(5))
         {
-            UpdateNetworkInformation(_profiles.SelectedItem as ServerProfile);
+            _ = UpdateNetworkInformationAsync(_profiles.SelectedItem as ServerProfile);
             _lastNetworkRefresh = DateTime.UtcNow;
         }
 
@@ -1199,15 +1200,43 @@ public sealed class MainForm : Form
         _deviceUsage.Text = "Device Usage  ·  " + runner.GetMetricsSummary();
     }
 
-    private void UpdateNetworkInformation(ServerProfile? profile)
+    private async Task UpdateNetworkInformationAsync(ServerProfile? profile)
     {
-        var port = profile is null ? null : NetworkStatusService.GetServerPort(_store.GetDirectory(profile), profile.Edition);
-        var localAddress = NetworkStatusService.GetLocalAddress();
-        _localIp.Text = localAddress is null
-            ? "Local IP: unavailable"
-            : "Local IP: " + localAddress + (port is null ? "" : ":" + port);
-        var playitAddress = NetworkStatusService.GetPlayitTunnelAddress(port);
-        _playitIp.Text = "Playit IP: " + (playitAddress ?? (PlayitAgentService.IsServiceRunning() ? "Waiting for tunnel" : "Not connected"));
+        if (_networkRefreshInProgress)
+            return;
+
+        _networkRefreshInProgress = true;
+        var profileId = profile?.Id;
+        try
+        {
+            _playitIp.Text = "Playit IP: Checking...";
+            var directory = profile is null ? "" : _store.GetDirectory(profile);
+            var network = await Task.Run(() =>
+            {
+                var port = profile is null ? null : NetworkStatusService.GetServerPort(directory, profile.Edition);
+                var localAddress = NetworkStatusService.GetLocalAddress();
+                var serviceRunning = PlayitAgentService.IsServiceRunning();
+                var playitAddress = serviceRunning ? NetworkStatusService.GetPlayitTunnelAddress(port) : null;
+                return (Port: port, LocalAddress: localAddress, ServiceRunning: serviceRunning, PlayitAddress: playitAddress);
+            });
+
+            if (IsDisposed || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
+                return;
+
+            _localIp.Text = network.LocalAddress is null
+                ? "Local IP: unavailable"
+                : "Local IP: " + network.LocalAddress + (network.Port is null ? "" : ":" + network.Port);
+            _playitIp.Text = "Playit IP: " + (network.PlayitAddress ?? (network.ServiceRunning ? "Waiting for tunnel" : "Not connected"));
+        }
+        catch
+        {
+            if (!IsDisposed && (_profiles.SelectedItem as ServerProfile)?.Id == profileId)
+                _playitIp.Text = "Playit IP: Status unavailable";
+        }
+        finally
+        {
+            _networkRefreshInProgress = false;
+        }
     }
 
     private void CopyNetworkValue(string label, string prefix, string displayName)
