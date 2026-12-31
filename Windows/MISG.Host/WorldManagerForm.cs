@@ -21,7 +21,7 @@ public sealed class WorldManagerForm : Form
             : serverDirectory;
         Text = "World manager · " + profile.Name;
         Size = new Size(650, 470);
-        MinimumSize = new Size(550, 350);
+        MinimumSize = new Size(650, 470);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;

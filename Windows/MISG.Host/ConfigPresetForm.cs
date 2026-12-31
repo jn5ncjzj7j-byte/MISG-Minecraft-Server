@@ -20,7 +20,7 @@ public sealed class ConfigPresetForm : Form
         _root = root;
         Text = "Configuration presets · " + profile.Name;
         Size = new Size(650, 450);
-        MinimumSize = new Size(560, 360);
+        MinimumSize = new Size(650, 450);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;

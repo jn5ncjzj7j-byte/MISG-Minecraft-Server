@@ -17,7 +17,7 @@ public sealed class ServerPropertiesForm : Form
         _originalLines = File.ReadAllLines(_propertiesPath).ToList();
         Text = edition + " server.properties";
         Size = new Size(760, 560);
-        MinimumSize = new Size(620, 420);
+        MinimumSize = new Size(760, 560);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;

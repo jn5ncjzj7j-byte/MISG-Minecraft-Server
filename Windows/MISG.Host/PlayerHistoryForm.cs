@@ -17,7 +17,7 @@ public sealed class PlayerHistoryForm : Form
         _root = root;
         Text = "Player history · " + profile.Name;
         Size = new Size(620, 480);
-        MinimumSize = new Size(520, 340);
+        MinimumSize = new Size(620, 480);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
