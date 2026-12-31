@@ -26,9 +26,9 @@ Server features currently present in the source:
 - Playit setup and optional automation for USB detection, Windows sign-in startup, and automatic server startup.
 - Download retries, Mojang SHA-1 verification for Vanilla server JARs, and uninstall error logging.
 
-These are source-code implementation claims, not a claim that every feature has passed Windows runtime testing. Bedrock downloads currently calculate and record a SHA-256 value; they do not verify it against a separately published trusted checksum. Download resume is not implemented. Geyser/Floodgate crossplay setup currently supports Paper and Fabric.
+These are source-code implementation claims, not a claim that every feature has passed Windows runtime testing. Bedrock downloads currently calculate and record a SHA-256 value; they do not verify it against a separately published trusted checksum. The source now supports resumable HTTPS downloads for Java and Bedrock server packages when the publisher supports HTTP Range requests. These download paths still require hands-on Windows verification. Geyser/Floodgate crossplay setup currently supports Paper and Fabric.
 
-**Build status:** GitHub Actions run #164 for the current PR branch completed successfully, including Windows publish and artifact packaging. This confirms that the CI build/publish steps passed; it does not prove the app works on a real PC or USB drive.
+**Build status:** GitHub Actions run #187 completed successfully for the Windows Host, Agent, Setup, publish verification, package creation, and artifact upload. Later commits are being checked by their own CI runs. This confirms that the CI build/publish steps passed; it does not prove the app works on a real PC or USB drive.
 
 **Runtime verification:** Windows installation, server creation/startup, software installers, Bedrock download, backup restore, Playit, automatic restart, USB removal/reconnection, and uninstall still need hands-on Windows testing. No Windows runtime test is claimed as completed.
 
