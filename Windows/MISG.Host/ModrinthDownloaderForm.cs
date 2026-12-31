@@ -27,6 +27,7 @@ public sealed class ModrinthDownloaderForm : Form
     private readonly HashSet<string> _iconLoads = new(StringComparer.Ordinal);
     private readonly HashSet<string> _iconFailures = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _iconLoadLimiter = new(4);
+    private readonly HashSet<string> _installedProjectIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Color _surface = Color.FromArgb(24, 30, 42);
     private readonly Color _muted = Color.FromArgb(155, 166, 188);
 
@@ -37,6 +38,7 @@ public sealed class ModrinthDownloaderForm : Form
         _profile = profile;
         _serverDirectory = serverDirectory;
         _plugins = profile.ServerSoftware.Equals("Paper", StringComparison.OrdinalIgnoreCase) || profile.ServerSoftware.Equals("Purpur", StringComparison.OrdinalIgnoreCase);
+        RefreshInstalledProjects();
         Text = _plugins ? "Modrinth Plugin Downloader" : "Modrinth Mod Downloader";
         Size = new Size(1120, 760);
         MinimumSize = new Size(820, 620);
@@ -177,13 +179,26 @@ public sealed class ModrinthDownloaderForm : Form
         root.Controls.Add(bottom, 0, 3);
     }
 
+    private void RefreshInstalledProjects()
+    {
+        _installedProjectIds.Clear();
+        foreach (var addon in LoadInstalledAddons())
+        {
+            if (addon.Loader.Equals(Loader, StringComparison.OrdinalIgnoreCase) && IsAddonFilePresent(addon))
+                _installedProjectIds.Add(addon.ProjectId);
+        }
+    }
+
+    private bool IsProjectInstalled(string projectId) => _installedProjectIds.Contains(projectId);
+
     private void DrawProjectItem(object? sender, DrawItemEventArgs e)
     {
         if (e.Index < 0 || e.Index >= _results.Items.Count)
             return;
         var project = (ModrinthProject)_results.Items[e.Index]!;
         var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-        using var background = new SolidBrush(selected ? Color.FromArgb(55, 62, 88) : _surface);
+        var installed = IsProjectInstalled(project.Id);
+        using var background = new SolidBrush(selected ? Color.FromArgb(55, 62, 88) : installed ? Color.FromArgb(24, 58, 43) : _surface);
         e.Graphics.FillRectangle(background, e.Bounds);
         var iconRect = new Rectangle(e.Bounds.X + 10, e.Bounds.Y + 15, 64, 64);
         using var placeholder = new SolidBrush(Color.FromArgb(48, 56, 75));
@@ -199,7 +214,7 @@ public sealed class ModrinthDownloaderForm : Form
             var size = e.Graphics.MeasureString(initial, initialFont);
             e.Graphics.DrawString(initial, initialFont, initialBrush, iconRect.X + (iconRect.Width - size.Width) / 2, iconRect.Y + (iconRect.Height - size.Height) / 2);
         }
-        using var titleBrush = new SolidBrush(Color.White);
+        using var titleBrush = new SolidBrush(installed ? Color.FromArgb(116, 235, 158) : Color.White);
         using var descriptionBrush = new SolidBrush(_muted);
         using var metaBrush = new SolidBrush(Color.FromArgb(133, 145, 169));
         using var titleFont = new Font("Segoe UI", 11, FontStyle.Bold);
@@ -207,7 +222,7 @@ public sealed class ModrinthDownloaderForm : Form
         e.Graphics.DrawString(project.Title, titleFont, titleBrush, e.Bounds.X + 88, e.Bounds.Y + 12);
         var description = project.Description.Length > 150 ? project.Description[..147] + "..." : project.Description;
         e.Graphics.DrawString(description, bodyFont, descriptionBrush, new RectangleF(e.Bounds.X + 88, e.Bounds.Y + 39, e.Bounds.Width - 105, 32));
-        e.Graphics.DrawString($"{project.Downloads:N0} downloads", bodyFont, metaBrush, e.Bounds.X + 88, e.Bounds.Y + 72);
+        e.Graphics.DrawString(installed ? $"✓ Downloaded · {project.Downloads:N0} downloads" : $"{project.Downloads:N0} downloads", bodyFont, installed ? titleBrush : metaBrush, e.Bounds.X + 88, e.Bounds.Y + 72);
         e.DrawFocusRectangle();
     }
 
@@ -513,6 +528,8 @@ public sealed class ModrinthDownloaderForm : Form
                 SaveInstalledAddon(new InstalledAddon(item.ProjectId, item.Name, item.VersionId, item.VersionNumber, safeFileName, Loader));
             }
 
+            RefreshInstalledProjects();
+            _results.Invalidate();
             _progress.Value = 100;
             _status.Text = "Installed " + resolution.Files.Count + " add-on(s), including required dependencies. Restart the server to load them.";
             MessageBox.Show(this, _status.Text, "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
