@@ -1,46 +1,18 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace MISG.Host;
 
 public sealed class ServerMetrics
 {
-    private TimeSpan _lastCpu;
-    private DateTime _lastSample = DateTime.UtcNow;
-    private int? _playersOnline;
-    private double? _tps;
-
-    public void ObserveOutput(string line)
-    {
-        var playerMatch = Regex.Match(line, @"(?:There are\s+)?(\d+)(?:\s*/\s*\d+)?(?:\s+of a max of\s+\d+)?\s+players? online", RegexOptions.IgnoreCase);
-        if (playerMatch.Success && int.TryParse(playerMatch.Groups[1].Value, out var players))
-            _playersOnline = players;
-        var tpsMatch = Regex.Match(line, @"TPS.*?:\s*([0-9]+(?:\.[0-9]+)?)", RegexOptions.IgnoreCase);
-        if (tpsMatch.Success && double.TryParse(tpsMatch.Groups[1].Value, CultureInfo.InvariantCulture, out var tps))
-            _tps = tps;
-    }
-
-    public string GetSummary(Process process, DateTime startedAt)
+    public string GetSummary(Process process)
     {
         try
         {
             if (process.HasExited)
                 return "Offline";
             process.Refresh();
-            var workingSetMb = process.WorkingSet64 / 1024d / 1024d;
-            var privateMb = process.PrivateMemorySize64 / 1024d / 1024d;
-            var now = DateTime.UtcNow;
-            var cpuNow = process.TotalProcessorTime;
-            var elapsed = Math.Max(1, (now - _lastSample).TotalMilliseconds);
-            var cpuDelta = Math.Max(0, (cpuNow - _lastCpu).TotalMilliseconds);
-            var cpuPercent = Math.Clamp(cpuDelta / elapsed / Environment.ProcessorCount * 100d, 0, 100);
-            _lastCpu = cpuNow;
-            _lastSample = now;
-            var uptime = DateTime.Now - startedAt;
-            var players = _playersOnline.HasValue ? _playersOnline.Value.ToString(CultureInfo.InvariantCulture) : "—";
-            var tps = _tps.HasValue ? _tps.Value.ToString("F1", CultureInfo.InvariantCulture) : "—";
-            return "Java RAM " + privateMb.ToString("F0") + " MB committed · " + workingSetMb.ToString("F0") + " MB resident · CPU " + cpuPercent.ToString("F1") + "% · Players " + players + " · TPS " + tps + " · Uptime " + uptime.ToString(@"d\.hh\:mm\:ss");
+            return "RAM Usage " + FormatBytes(process.WorkingSet64);
         }
         catch (InvalidOperationException)
         {
@@ -48,7 +20,26 @@ public sealed class ServerMetrics
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            return "Java metrics unavailable";
+            return "RAM Usage unavailable";
         }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 0)
+            return "unavailable";
+
+        string[] units = ["B", "KB", "MB", "GB", "TB", "PB"];
+        var value = (double)bytes;
+        var unitIndex = 0;
+
+        while (value >= 1024 && unitIndex < units.Length - 1)
+        {
+            value /= 1024;
+            unitIndex++;
+        }
+
+        var precision = unitIndex >= 3 ? "0.##" : "0";
+        return value.ToString(precision, CultureInfo.InvariantCulture) + " " + units[unitIndex];
     }
 }
