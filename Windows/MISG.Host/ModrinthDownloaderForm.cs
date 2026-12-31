@@ -1,6 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace MISG.Host;
 
@@ -322,11 +322,11 @@ public sealed class ModrinthDownloaderForm : Form
                         throw new InvalidDataException("The project icon is larger than the allowed image size.");
                     await buffer.WriteAsync(chunk.AsMemory(0, read));
                 }
-                using var decoded = SixLabors.ImageSharp.Image.Load(buffer.ToArray());
-                decoded.Mutate(image => image.Resize(64, 64));
-                using var png = new MemoryStream();
-                decoded.Save(png, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
-                png.Position = 0;
+                using var decoded = SKBitmap.Decode(buffer.ToArray()) ?? throw new InvalidDataException("The project icon could not be decoded.");
+                using var resized = decoded.Resize(new SKImageInfo(64, 64), SKFilterQuality.Medium) ?? throw new InvalidDataException("The project icon could not be resized.");
+                using var image = SKImage.FromBitmap(resized);
+                using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var png = new MemoryStream(encoded.ToArray());
                 using var source = System.Drawing.Image.FromStream(png);
                 bitmap = new Bitmap(source);
             }
