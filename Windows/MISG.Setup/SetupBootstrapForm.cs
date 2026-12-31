@@ -21,6 +21,7 @@ internal sealed class SetupBootstrapForm : Form
 
     public SetupBootstrapForm()
     {
+        MISG.Host.ResponsiveLayout.Enable(this);
         Text = "MISG Setup";
         ClientSize = new Size(620, 450);
         MinimumSize = new Size(560, 430);
