@@ -325,7 +325,7 @@ public sealed class ModrinthDownloaderForm : Form
                 using var decoded = SixLabors.ImageSharp.Image.Load(buffer.ToArray());
                 decoded.Mutate(image => image.Resize(64, 64));
                 using var png = new MemoryStream();
-                decoded.SaveAsPng(png);
+                decoded.Save(png, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
                 png.Position = 0;
                 using var source = System.Drawing.Image.FromStream(png);
                 bitmap = new Bitmap(source);
