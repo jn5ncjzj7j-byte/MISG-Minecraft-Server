@@ -14,6 +14,7 @@ public sealed class PortableSetupForm : Form
 
     public PortableSetupForm()
     {
+        ResponsiveLayout.Enable(this);
         Text = "MISG Storage Setup";
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico");
         if (File.Exists(iconPath))
