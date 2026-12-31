@@ -203,6 +203,9 @@ public sealed class MainForm : Form
         var copyLocalIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
         copyLocalIp.Size = new Size(30, 27);
         copyLocalIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
+        copyLocalIp.TextAlign = ContentAlignment.MiddleCenter;
+        copyLocalIp.Padding = Padding.Empty;
+        copyLocalIp.Margin = Padding.Empty;
         copyLocalIp.Location = new Point(localIpRow.ClientSize.Width - 30, 0);
         copyLocalIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
@@ -226,6 +229,9 @@ public sealed class MainForm : Form
         var copyPlayitIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
         copyPlayitIp.Size = new Size(30, 27);
         copyPlayitIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
+        copyPlayitIp.TextAlign = ContentAlignment.MiddleCenter;
+        copyPlayitIp.Padding = Padding.Empty;
+        copyPlayitIp.Margin = Padding.Empty;
         copyPlayitIp.Location = new Point(playitIpRow.ClientSize.Width - 30, 0);
         copyPlayitIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
@@ -474,6 +480,10 @@ public sealed class MainForm : Form
         BackColor = back,
         ForeColor = fore,
         FlatStyle = FlatStyle.Flat,
+        FlatAppearance = { BorderSize = 0, MouseOverBackColor = Color.FromArgb(75, 83, 105), MouseDownBackColor = Color.FromArgb(90, 98, 125) },
+        TextAlign = ContentAlignment.MiddleCenter,
+        Padding = Padding.Empty,
+        Margin = Padding.Empty,
         Font = new Font("Segoe UI", 10, FontStyle.Bold),
         Cursor = Cursors.Hand
     };
