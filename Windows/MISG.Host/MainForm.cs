@@ -214,7 +214,7 @@ public sealed class MainForm : Form
         _eula.Enabled = false;
         _eula.Visible = false;
 
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 8, 0, 0) };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoScroll = true, Padding = new Padding(0, 8, 0, 0) };
         main.Controls.Add(actions, 0, 2);
         _start.Text = "▶  Start server";
         _start.Size = new Size(145, 42);
