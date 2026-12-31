@@ -107,7 +107,7 @@ public sealed class ModrinthPackBrowserForm : Form
         _previousPage.Text = "‹";
         _previousPage.Dock = DockStyle.Fill;
         _previousPage.Enabled = false;
-        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(); } };
+        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(false); } };
         searchRow.Controls.Add(_previousPage, 2, 0);
         _nextPage.Text = "›";
         _nextPage.Dock = DockStyle.Fill;
