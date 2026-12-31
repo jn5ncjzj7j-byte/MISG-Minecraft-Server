@@ -11,7 +11,8 @@ public sealed class MainForm : Form
     private readonly Label _status = new();
     private readonly Label _selectedName = new();
     private readonly Button _start = new();
-    private readonly Button _stop = new();
+    private readonly Button _restart = new();
+    private bool _serverActionInProgress;
     private int _consoleInputStart;
     private static readonly object LogWriteLock = new();
     private readonly Dictionary<string, Queue<DateTime>> _crashRestartHistory = new();
@@ -49,7 +50,6 @@ public sealed class MainForm : Form
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 10);
         BuildLayout();
-        _stop.Enabled = false;
         if (PortablePaths.HasSavedDestination)
             RefreshProfiles();
         _refreshTimer.Interval = 2000;
@@ -185,16 +185,16 @@ public sealed class MainForm : Form
         _start.ForeColor = Color.White;
         _start.FlatStyle = FlatStyle.Flat;
         _start.FlatAppearance.BorderSize = 0;
-        _start.Click += (_, _) => StartServer();
+        _start.Click += (_, _) => ToggleServer();
         actions.Controls.Add(_start);
-        _stop.Text = "■  Stop";
-        _stop.Size = new Size(110, 42);
-        _stop.BackColor = Color.FromArgb(55, 62, 78);
-        _stop.ForeColor = Color.White;
-        _stop.FlatStyle = FlatStyle.Flat;
-        _stop.FlatAppearance.BorderSize = 0;
-        _stop.Click += (_, _) => StopServer();
-        actions.Controls.Add(_stop);
+        _restart.Text = "↻  Restart server";
+        _restart.Size = new Size(145, 42);
+        _restart.BackColor = Color.FromArgb(55, 62, 78);
+        _restart.ForeColor = Color.White;
+        _restart.FlatStyle = FlatStyle.Flat;
+        _restart.FlatAppearance.BorderSize = 0;
+        _restart.Click += async (_, _) => await RestartServerAsync();
+        actions.Controls.Add(_restart);
         _modsButton.Text = "Mods / Plugins";
         _modsButton.Size = new Size(145, 42);
         _modsButton.BackColor = Color.FromArgb(55, 62, 78);
@@ -753,8 +753,10 @@ public sealed class MainForm : Form
         var automaticLabel = profile is not null && profile.Id == automaticId ? "  ·  AUTO" : "";
         _selectedName.Text = profile is null ? "No server selected" : profile.Name + "  ·  " + profile.Edition + automaticLabel;
         var running = profile is not null && IsRunning(profile);
-        _start.Enabled = profile is not null && !running;
-        _stop.Enabled = running;
+        _start.Text = running ? "■  Stop server" : "▶  Start server";
+        _start.BackColor = running ? Color.FromArgb(190, 65, 75) : _accent;
+        _start.Enabled = profile is not null && !_serverActionInProgress;
+        _restart.Enabled = running && !_serverActionInProgress;
         _status.Text = running ? "●  RUNNING" : "●  OFFLINE";
         _status.ForeColor = running ? Color.FromArgb(80, 210, 145) : Color.FromArgb(155, 165, 185);
         _eula.Visible = profile?.Edition == "Java";
@@ -769,6 +771,11 @@ public sealed class MainForm : Form
         var profile = _profiles.SelectedItem as ServerProfile;
         if (profile is null)
             return;
+        await StartServerAsync(profile);
+    }
+
+    private async Task StartServerAsync(ServerProfile profile)
+    {
         if (_scheduledBackupProfileId == profile.Id)
         {
             MessageBox.Show(this, "Wait for the scheduled world backup to finish before starting this server.", "Backup in progress", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -809,6 +816,17 @@ public sealed class MainForm : Form
         }
     }
 
+    private void ToggleServer()
+    {
+        var profile = _profiles.SelectedItem as ServerProfile;
+        if (profile is null || _serverActionInProgress)
+            return;
+        if (IsRunning(profile))
+            StopServer();
+        else
+            StartServer();
+    }
+
     private void StopServer()
     {
         var profile = _profiles.SelectedItem as ServerProfile;
@@ -816,6 +834,41 @@ public sealed class MainForm : Form
             return;
         if (MessageBox.Show(this, "Send the stop command to the server?", "Stop server", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             GetRunner(profile).Stop();
+    }
+
+    private async Task RestartServerAsync()
+    {
+        var profile = _profiles.SelectedItem as ServerProfile;
+        if (profile is null || !IsRunning(profile) || _serverActionInProgress)
+            return;
+        if (MessageBox.Show(this, $"Restart '{profile.Name}'? The server will shut down cleanly before starting again.", "Restart server", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+
+        var runner = GetRunner(profile);
+        _serverActionInProgress = true;
+        UpdateSelection();
+        AppendConsole("Restart requested for " + profile.Name + ".");
+        try
+        {
+            await Task.Run(runner.Stop);
+            var timeout = DateTime.UtcNow.AddSeconds(10);
+            while (runner.IsRunning && DateTime.UtcNow < timeout)
+                await Task.Delay(250);
+            if (runner.IsRunning)
+            {
+                MessageBox.Show(this, "The server did not shut down. Restart was cancelled to avoid starting a second instance.", "Restart timed out", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AppendConsole("Restart cancelled because the server is still running.");
+                return;
+            }
+
+            AppendConsole("Server stopped. Starting it again.");
+            await StartServerAsync(profile);
+        }
+        finally
+        {
+            _serverActionInProgress = false;
+            UpdateSelection();
+        }
     }
 
     private bool IsRunning(ServerProfile profile) => _runners.TryGetValue(profile.Id, out var runner) && runner.IsRunning;
