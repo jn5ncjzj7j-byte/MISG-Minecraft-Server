@@ -185,7 +185,7 @@ public sealed class MainForm : Form
         _start.ForeColor = Color.White;
         _start.FlatStyle = FlatStyle.Flat;
         _start.FlatAppearance.BorderSize = 0;
-        _start.Click += (_, _) => ToggleServer();
+        _start.Click += async (_, _) => await ToggleServerAsync();
         actions.Controls.Add(_start);
         _restart.Text = "↻  Restart server";
         _restart.Size = new Size(145, 42);
@@ -781,6 +781,14 @@ public sealed class MainForm : Form
             MessageBox.Show(this, "Wait for the scheduled world backup to finish before starting this server.", "Backup in progress", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
+
+        var ownsAction = !_serverActionInProgress;
+        if (ownsAction)
+        {
+            _serverActionInProgress = true;
+            UpdateSelection();
+        }
+
         try
         {
             var directory = _store.GetDirectory(profile);
@@ -812,28 +820,37 @@ public sealed class MainForm : Form
         }
         finally
         {
+            if (ownsAction)
+                _serverActionInProgress = false;
             UpdateSelection();
         }
     }
 
-    private void ToggleServer()
+    private async Task ToggleServerAsync()
     {
         var profile = _profiles.SelectedItem as ServerProfile;
         if (profile is null || _serverActionInProgress)
             return;
-        if (IsRunning(profile))
-            StopServer();
-        else
-            StartServer();
-    }
-
-    private void StopServer()
-    {
-        var profile = _profiles.SelectedItem as ServerProfile;
-        if (profile is null || !IsRunning(profile))
+        if (!IsRunning(profile))
+        {
+            await StartServerAsync(profile);
             return;
-        if (MessageBox.Show(this, "Send the stop command to the server?", "Stop server", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-            GetRunner(profile).Stop();
+        }
+
+        if (MessageBox.Show(this, "Send the stop command to the server?", "Stop server", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+
+        _serverActionInProgress = true;
+        UpdateSelection();
+        try
+        {
+            await Task.Run(() => GetRunner(profile).Stop());
+        }
+        finally
+        {
+            _serverActionInProgress = false;
+            UpdateSelection();
+        }
     }
 
     private async Task RestartServerAsync()
