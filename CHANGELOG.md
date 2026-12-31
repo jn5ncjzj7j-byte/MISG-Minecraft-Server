@@ -5,40 +5,23 @@ All notable changes to MISG are documented here.
 ## [Unreleased]
 
 ### Added
-- Added automatic GitHub release checks every 60 seconds with an Update now prompt.
-- Added verified package download and a staged updater that replaces application files while preserving server data folders.
+- Automatic GitHub stable-release checks every 60 seconds with an Update now prompt.
+- Verified release-package download using the published SHA-256 checksum.
+- Automatic launch of MISG after Setup completes installation.
 
 ### Changed
-- Reworked responsive resizing to preserve anchors and leave TableLayoutPanel and FlowLayoutPanel sizing to WinForms.
-- Added release-derived assembly versioning so the updater can compare installed and published versions.
-
-### Verification
-- Code committed on a feature branch; Windows update and resize behavior still require CI and hands-on verification.
-
-### Added
-- Responsive UI scaling across MISG windows, including Setup, server management, settings, add-on managers, backups, and world tools.
-- Controls, spacing, and text scale with the window when users resize it.
-
-### Verification
-- Responsive layout code is committed; Windows resize behavior still requires runtime verification.
-
-### Added
-- Setup progress display with percentage and clearer installation stages.
-- Release changelog to track user-facing changes between versions.
-
-### Changed
-- Setup wording now describes USB and local-folder destinations consistently.
-- Successful installation now reports completion and closes Setup automatically.
+- Reworked responsive resizing to preserve control anchors and let TableLayoutPanel and FlowLayoutPanel manage their own child layout.
+- Release builds now stamp the application version from the Git tag so the updater can compare installed and published versions.
+- Setup now starts the installed MISG application before closing.
 
 ### Fixed
-- Desktop, Start Menu, and installation-folder shortcuts now launch `MISG.Host.exe` directly instead of opening a CMD window.
-- Shortcuts now use `Assets/logo.ico` as their icon when the file is available, with the application icon as a fallback.
-- Portable installation marker wording no longer describes local-folder installs as USB-only.
+- Restored the Windows Host project definition so MSBuild can load and publish MISG.Host.
 
 ### Verification
-- Source changes are committed to `main`.
-- Windows runtime behavior and shortcut appearance still require verification on Windows.
-- GitHub Actions results for these commits must pass before the next release is published.
+- Source changes are committed on the feature branch.
+- CI must pass before merging.
+- Automatic update, rollback, Setup launch, and responsive resizing still require Windows runtime verification.
+- Responsive layout adjusts control geometry; text font sizes are not currently scaled with the window.
 
 ## [0.4.0] - 2026-12-31
 
