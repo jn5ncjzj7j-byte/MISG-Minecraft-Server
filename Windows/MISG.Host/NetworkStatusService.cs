@@ -1,13 +1,15 @@
+using System.IO.Pipes;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text.RegularExpressions;
+using System.Text;
+using System.Text.Json;
 
 namespace MISG.Host;
 
 public static class NetworkStatusService
 {
-    private static readonly Regex TunnelAddressPattern = new(@"(?<![A-Za-z0-9.-])((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}):(\d{2,5})(?!\d)", RegexOptions.Compiled);
+    private const string PlayitPipeName = "playitd-system";
 
     public static string? GetLocalAddress()
     {
@@ -58,41 +60,103 @@ public static class NetworkStatusService
         return defaultPort;
     }
 
-    public static string? GetPlayitTunnelAddress()
+    public static string? GetPlayitTunnelAddress(int? localPort = null)
     {
-        var logDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "playit_gg",
-            "logs");
-        if (!Directory.Exists(logDirectory))
-            return null;
-
         try
         {
-            var latestLogs = Directory.EnumerateFiles(logDirectory, "*", SearchOption.TopDirectoryOnly)
-                .Select(path => new FileInfo(path))
-                .OrderByDescending(file => file.LastWriteTimeUtc)
-                .Take(5);
-
-            foreach (var file in latestLogs)
-            {
-                var lines = File.ReadLines(file.FullName).Reverse().Take(2000);
-                foreach (var line in lines)
-                {
-                    if (!line.Contains("tunnel", StringComparison.OrdinalIgnoreCase) &&
-                        !line.Contains("connected", StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    var matches = TunnelAddressPattern.Matches(line);
-                    if (matches.Count > 0)
-                        return matches[^1].Value;
-                }
-            }
+            return GetPlayitTunnelAddressAsync(localPort).GetAwaiter().GetResult();
         }
         catch
         {
+            return null;
+        }
+    }
+
+    private static async Task<string?> GetPlayitTunnelAddressAsync(int? localPort)
+    {
+        using var pipe = new NamedPipeClientStream(".", PlayitPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await pipe.ConnectAsync(1500);
+
+        using var reader = new StreamReader(pipe, Encoding.UTF8, false, 4096, true);
+        using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, true)
+        {
+            AutoFlush = true
+        };
+
+        var helloLine = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        if (string.IsNullOrWhiteSpace(helloLine))
+            return null;
+
+        using var hello = JsonDocument.Parse(helloLine);
+        var protocol = hello.RootElement.GetProperty("data").GetProperty("protocol");
+        var ipcVersion = protocol.GetProperty("ipc_version").GetInt32();
+        if (ipcVersion < 1)
+            return null;
+
+        var supportsLifecycle = protocol.GetProperty("capabilities").EnumerateArray()
+            .Any(item => string.Equals(item.GetString(), "lifecycle_state", StringComparison.Ordinal));
+        if (!supportsLifecycle)
+            return null;
+
+        var request = JsonSerializer.Serialize(new
+        {
+            ipc_version = ipcVersion,
+            request_id = 1,
+            request = new { type = "get_state" }
+        });
+        await writer.WriteLineAsync(request).WaitAsync(TimeSpan.FromSeconds(2));
+
+        var responseLine = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        if (string.IsNullOrWhiteSpace(responseLine))
+            return null;
+
+        using var responseDocument = JsonDocument.Parse(responseLine);
+        var envelope = responseDocument.RootElement.GetProperty("data");
+        if (envelope.GetProperty("request_id").GetInt32() != 1)
+            return null;
+
+        var response = envelope.GetProperty("response");
+        if (!string.Equals(response.GetProperty("type").GetString(), "state", StringComparison.Ordinal))
+            return null;
+
+        var lifecycle = response.GetProperty("data");
+        if (!string.Equals(lifecycle.GetProperty("state").GetString(), "running", StringComparison.Ordinal))
+            return null;
+
+        var agentState = lifecycle.GetProperty("data");
+        if (!agentState.TryGetProperty("tunnels", out var tunnels) || tunnels.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var activeTunnels = tunnels.EnumerateArray()
+            .Where(tunnel =>
+                !tunnel.TryGetProperty("is_disabled", out var disabled) || disabled.ValueKind != JsonValueKind.True)
+            .Select(tunnel => new
+            {
+                Address = tunnel.TryGetProperty("display_address", out var address) ? address.GetString() : null,
+                Destination = tunnel.TryGetProperty("destination", out var destination) ? destination.GetString() : null
+            })
+            .Where(tunnel => !string.IsNullOrWhiteSpace(tunnel.Address))
+            .ToList();
+
+        if (localPort is int expectedPort)
+        {
+            var matchingTunnel = activeTunnels.FirstOrDefault(tunnel => GetDestinationPort(tunnel.Destination) == expectedPort);
+            if (matchingTunnel is not null)
+                return matchingTunnel.Address;
         }
 
-        return null;
+        return activeTunnels.FirstOrDefault()?.Address;
+    }
+
+    private static int? GetDestinationPort(string? destination)
+    {
+        if (string.IsNullOrWhiteSpace(destination))
+            return null;
+        var separator = destination.LastIndexOf(':');
+        if (separator < 0 || separator == destination.Length - 1)
+            return null;
+        return int.TryParse(destination[(separator + 1)..], out var port) && port is > 0 and <= 65535
+            ? port
+            : null;
     }
 }
