@@ -60,7 +60,7 @@ public static class NetworkStatusService
         return defaultPort;
     }
 
-    public static string? GetPlayitTunnelAddress(int? localPort = null)
+    public static PlayitTunnelStatus GetPlayitTunnelStatus(int? localPort = null)
     {
         try
         {
@@ -68,11 +68,11 @@ public static class NetworkStatusService
         }
         catch
         {
-            return null;
+            return new PlayitTunnelStatus(false, null);
         }
     }
 
-    private static async Task<string?> GetPlayitTunnelAddressAsync(int? localPort)
+    private static async Task<PlayitTunnelStatus> GetPlayitTunnelAddressAsync(int? localPort)
     {
         using var pipe = new NamedPipeClientStream(".", PlayitPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         await pipe.ConnectAsync(1500);
@@ -85,18 +85,18 @@ public static class NetworkStatusService
 
         var helloLine = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(2));
         if (string.IsNullOrWhiteSpace(helloLine))
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         using var hello = JsonDocument.Parse(helloLine);
         var protocol = hello.RootElement.GetProperty("data").GetProperty("protocol");
         var ipcVersion = protocol.GetProperty("ipc_version").GetInt32();
         if (ipcVersion < 1)
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         var supportsLifecycle = protocol.GetProperty("capabilities").EnumerateArray()
             .Any(item => string.Equals(item.GetString(), "lifecycle_state", StringComparison.Ordinal));
         if (!supportsLifecycle)
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         var request = JsonSerializer.Serialize(new
         {
@@ -108,24 +108,24 @@ public static class NetworkStatusService
 
         var responseLine = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(2));
         if (string.IsNullOrWhiteSpace(responseLine))
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         using var responseDocument = JsonDocument.Parse(responseLine);
         var envelope = responseDocument.RootElement.GetProperty("data");
         if (envelope.GetProperty("request_id").GetInt32() != 1)
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         var response = envelope.GetProperty("response");
         if (!string.Equals(response.GetProperty("type").GetString(), "state", StringComparison.Ordinal))
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         var lifecycle = response.GetProperty("data");
         if (!string.Equals(lifecycle.GetProperty("state").GetString(), "running", StringComparison.Ordinal))
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         var agentState = lifecycle.GetProperty("data");
         if (!agentState.TryGetProperty("tunnels", out var tunnels) || tunnels.ValueKind != JsonValueKind.Array)
-            return null;
+            return new PlayitTunnelStatus(false, null);
 
         var activeTunnels = tunnels.EnumerateArray()
             .Where(tunnel =>
@@ -142,11 +142,13 @@ public static class NetworkStatusService
         {
             var matchingTunnel = activeTunnels.FirstOrDefault(tunnel => GetDestinationPort(tunnel.Destination) == expectedPort);
             if (matchingTunnel is not null)
-                return matchingTunnel.Address;
+                return new PlayitTunnelStatus(true, matchingTunnel.Address);
         }
 
-        return activeTunnels.FirstOrDefault()?.Address;
+        return new PlayitTunnelStatus(true, activeTunnels.FirstOrDefault()?.Address);
     }
+
+    public sealed record PlayitTunnelStatus(bool IsAvailable, string? Address);
 
     private static int? GetDestinationPort(string? destination)
     {
