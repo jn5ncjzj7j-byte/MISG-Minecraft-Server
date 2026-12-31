@@ -24,7 +24,10 @@ public sealed class MainForm : Form
     private bool _scheduledRestartInProgress;
     private bool _scheduledBackupInProgress;
     private DateTime _lastNetworkRefresh = DateTime.MinValue;
-    private bool _networkRefreshInProgress;
+    private int _networkRefreshGeneration;
+    private readonly object _serverConsoleLock = new();
+    private readonly Dictionary<string, List<string>> _serverConsoleHistory = new();
+    private string? _activeConsoleProfileId;
     private string? _scheduledBackupProfileId;
     private readonly Button _modsButton = new();
     private readonly Button _settingsButton = new();
@@ -188,31 +191,58 @@ public sealed class MainForm : Form
         _selectedName.Location = new Point(18, 15);
         summary.Controls.Add(_selectedName);
         summary.Controls.Add(new Label { Text = "Network", ForeColor = Color.FromArgb(160, 170, 190), AutoSize = true, Location = new Point(20, 54) });
+        var networkToolTip = new ToolTip();
+        var localIpRow = new Panel
+        {
+            Location = new Point(105, 48),
+            Size = new Size(Math.Max(180, summary.ClientSize.Width - 145), 27),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
         _localIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _localIp.AutoSize = true;
-        _localIp.Location = new Point(105, 54);
-        summary.Controls.Add(_localIp);
+        _localIp.AutoSize = false;
+        _localIp.Location = new Point(0, 0);
+        _localIp.Size = new Size(Math.Max(100, localIpRow.Width - 42), 27);
+        _localIp.TextAlign = ContentAlignment.MiddleLeft;
+        _localIp.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        localIpRow.Controls.Add(_localIp);
         var copyLocalIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
         copyLocalIp.Size = new Size(30, 27);
         copyLocalIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
-        copyLocalIp.Location = new Point(_localIp.Right + 8, 48);
+        copyLocalIp.TextAlign = ContentAlignment.MiddleCenter;
+        copyLocalIp.Padding = Padding.Empty;
+        copyLocalIp.Margin = Padding.Empty;
+        copyLocalIp.Location = new Point(localIpRow.ClientSize.Width - 30, 0);
+        copyLocalIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
-        _localIp.TextChanged += (_, _) => copyLocalIp.Location = new Point(_localIp.Right + 8, 48);
-        var networkToolTip = new ToolTip();
         networkToolTip.SetToolTip(copyLocalIp, "Copy local IP address");
-        summary.Controls.Add(copyLocalIp);
+        localIpRow.Controls.Add(copyLocalIp);
+        summary.Controls.Add(localIpRow);
+
+        var playitIpRow = new Panel
+        {
+            Location = new Point(20, 76),
+            Size = new Size(Math.Max(180, summary.ClientSize.Width - 60), 27),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
         _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _playitIp.AutoSize = true;
-        _playitIp.Location = new Point(20, 82);
-        summary.Controls.Add(_playitIp);
+        _playitIp.AutoSize = false;
+        _playitIp.Location = new Point(0, 0);
+        _playitIp.Size = new Size(Math.Max(100, playitIpRow.Width - 42), 27);
+        _playitIp.TextAlign = ContentAlignment.MiddleLeft;
+        _playitIp.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        playitIpRow.Controls.Add(_playitIp);
         var copyPlayitIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
         copyPlayitIp.Size = new Size(30, 27);
         copyPlayitIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
-        copyPlayitIp.Location = new Point(_playitIp.Right + 8, 76);
+        copyPlayitIp.TextAlign = ContentAlignment.MiddleCenter;
+        copyPlayitIp.Padding = Padding.Empty;
+        copyPlayitIp.Margin = Padding.Empty;
+        copyPlayitIp.Location = new Point(playitIpRow.ClientSize.Width - 30, 0);
+        copyPlayitIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
-        _playitIp.TextChanged += (_, _) => copyPlayitIp.Location = new Point(_playitIp.Right + 8, 76);
         networkToolTip.SetToolTip(copyPlayitIp, "Copy Playit address");
-        summary.Controls.Add(copyPlayitIp);
+        playitIpRow.Controls.Add(copyPlayitIp);
+        summary.Controls.Add(playitIpRow);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
         _eula.AutoSize = true;
@@ -376,7 +406,7 @@ public sealed class MainForm : Form
         }
     }
 
-    private void SetAutomaticServer()
+    private async void SetAutomaticServer()
     {
         if (_profiles.SelectedItem is not ServerProfile profile)
             return;
@@ -384,9 +414,13 @@ public sealed class MainForm : Form
         settings.AutomaticServerId = profile.Id;
         AutomationSettings.Save(PortablePaths.Root, settings);
         _autoStartAttempted = false;
-        UpdateSelection();
-        AppendConsole("Automatic server set to " + profile.Name + ".");
-        MessageBox.Show(this, profile.Name + " is now the only automatic server. Selecting another version will replace this one.", "Automatic server selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        AppendConsole("Automatic server set to " + profile.Name + ". Starting it now.");
+        if (IsRunning(profile))
+        {
+            AppendConsole(profile.Name + " is already running.");
+            return;
+        }
+        await StartServerAsync(profile);
     }
 
     private async void CheckAutomaticServer()
@@ -455,6 +489,10 @@ public sealed class MainForm : Form
         BackColor = back,
         ForeColor = fore,
         FlatStyle = FlatStyle.Flat,
+        FlatAppearance = { BorderSize = 0, MouseOverBackColor = Color.FromArgb(75, 83, 105), MouseDownBackColor = Color.FromArgb(90, 98, 125) },
+        TextAlign = ContentAlignment.MiddleCenter,
+        Padding = Padding.Empty,
+        Margin = Padding.Empty,
         Font = new Font("Segoe UI", 10, FontStyle.Bold),
         Cursor = Cursors.Hand
     };
@@ -789,10 +827,27 @@ public sealed class MainForm : Form
         _start.Enabled = profile is not null && !_serverActionInProgress;
         _restart.Enabled = running && !_serverActionInProgress;
         _status.Text = running ? "●  RUNNING" : "●  OFFLINE";
-        _deviceUsage.Text = running && _runners.TryGetValue(profile!.Id, out var activeRunner) ? activeRunner.GetMetricsSummary() : "Device Usage · —";
+        _deviceUsage.Text = running && _runners.TryGetValue(profile!.Id, out var activeRunner) ? activeRunner.GetMetricsSummary() : "RAM Usage —";
         _status.ForeColor = running ? Color.FromArgb(80, 210, 145) : Color.FromArgb(155, 165, 185);
         _eula.Visible = false;
         _eula.Checked = profile?.EulaAccepted == true;
+        if (_activeConsoleProfileId != profile?.Id)
+        {
+            _activeConsoleProfileId = profile?.Id;
+            _ = UpdateNetworkInformationAsync(profile);
+            _lastNetworkRefresh = DateTime.UtcNow;
+            _console.ReadOnly = true;
+            _console.Clear();
+            _consoleInputStart = 0;
+            if (profile is not null)
+            {
+                List<string> history;
+                lock (_serverConsoleLock)
+                    history = _serverConsoleHistory.TryGetValue(profile.Id, out var entries) ? entries.ToList() : new List<string>();
+                if (history.Count > 0)
+                    _console.AppendText(string.Join(Environment.NewLine, history) + Environment.NewLine);
+            }
+        }
         _console.ReadOnly = !running;
         if (running && _consoleInputStart == 0)
             AppendConsolePrompt();
@@ -930,7 +985,7 @@ public sealed class MainForm : Form
         runner.Output += line =>
         {
             PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);
-            AppendConsole(profile.Name + ": " + line);
+            AppendServerConsole(profile, line);
         };
         runner.StateChanged += running => BeginInvoke(new Action(() =>
         {
@@ -1194,12 +1249,11 @@ public sealed class MainForm : Form
 
         if (_profiles.SelectedItem is not ServerProfile profile || !_runners.TryGetValue(profile.Id, out var runner) || !runner.IsRunning)
         {
-            _deviceUsage.Text = "Device Usage  ·  —";
+            _deviceUsage.Text = "RAM Usage —";
             return;
         }
 
-        runner.RequestMetrics();
-        _deviceUsage.Text = "Device Usage  ·  " + runner.GetMetricsSummary();
+        _deviceUsage.Text = runner.GetMetricsSummary();
     }
 
     private int? GetSelectedPlayitPort()
@@ -1212,14 +1266,12 @@ public sealed class MainForm : Form
 
     private async Task UpdateNetworkInformationAsync(ServerProfile? profile)
     {
-        if (_networkRefreshInProgress)
-            return;
-
-        _networkRefreshInProgress = true;
+        var requestId = ++_networkRefreshGeneration;
         var profileId = profile?.Id;
+        _localIp.Text = profile is null ? "Local IP: —" : "Local IP: Checking...";
+        _playitIp.Text = profile is null ? "Playit IP: —" : "Playit IP: Checking...";
         try
         {
-            _playitIp.Text = "Playit IP: Checking...";
             var directory = profile is null ? "" : _store.GetDirectory(profile);
             var network = await Task.Run(() =>
             {
@@ -1232,7 +1284,7 @@ public sealed class MainForm : Form
                 return (Port: port, LocalAddress: localAddress, ServiceRunning: serviceRunning, TunnelStatus: tunnelStatus);
             });
 
-            if (IsDisposed || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
+            if (IsDisposed || requestId != _networkRefreshGeneration || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
                 return;
 
             _localIp.Text = network.LocalAddress is null
@@ -1244,12 +1296,11 @@ public sealed class MainForm : Form
         }
         catch
         {
-            if (!IsDisposed && (_profiles.SelectedItem as ServerProfile)?.Id == profileId)
+            if (!IsDisposed && requestId == _networkRefreshGeneration && (_profiles.SelectedItem as ServerProfile)?.Id == profileId)
+            {
+                _localIp.Text = "Local IP: unavailable";
                 _playitIp.Text = "Playit IP: Status unavailable";
-        }
-        finally
-        {
-            _networkRefreshInProgress = false;
+            }
         }
     }
 
@@ -1435,6 +1486,33 @@ public sealed class MainForm : Form
         if (!GetConsoleScrollInfo(_console.Handle, 1, ref info))
             return _console.SelectionStart >= Math.Max(0, _console.TextLength - 2);
         return info.Position + (int)info.Page >= info.Maximum - 1;
+    }
+
+    private void AppendServerConsole(ServerProfile profile, string line)
+    {
+        if (IsDisposed)
+            return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => AppendServerConsole(profile, line)));
+            return;
+        }
+
+        var entry = "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + profile.Name + ": " + line;
+        lock (_serverConsoleLock)
+        {
+            if (!_serverConsoleHistory.TryGetValue(profile.Id, out var history))
+            {
+                history = new List<string>();
+                _serverConsoleHistory[profile.Id] = history;
+            }
+            history.Add(entry);
+            if (history.Count > 3000)
+                history.RemoveRange(0, history.Count - 3000);
+        }
+
+        if (_activeConsoleProfileId == profile.Id)
+            AppendConsole(profile.Name + ": " + line);
     }
 
     private void AppendConsole(string line)

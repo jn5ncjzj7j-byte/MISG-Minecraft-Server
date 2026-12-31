@@ -9,8 +9,6 @@ public sealed class ServerRunner
     public int? ExitCode { get; private set; }
     public DateTime StartedAt { get; private set; }
     private readonly ServerMetrics _metrics = new();
-    private string _serverSoftware = "";
-    private DateTime _lastMetricsRequest = DateTime.MinValue;
     public bool IsRunning => _process is { HasExited: false };
     public event Action<string>? Output;
     public event Action<bool>? StateChanged;
@@ -76,11 +74,10 @@ public sealed class ServerRunner
 
         StopRequested = false;
         ExitCode = null;
-        _serverSoftware = profile.ServerSoftware;
         StartedAt = DateTime.Now;
         _process = new Process { StartInfo = start, EnableRaisingEvents = true };
-        _process.OutputDataReceived += (_, e) => { if (e.Data is not null) { _metrics.ObserveOutput(e.Data); Output?.Invoke(e.Data); } };
-        _process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { _metrics.ObserveOutput(e.Data); Output?.Invoke(e.Data); } };
+        _process.OutputDataReceived += (_, e) => { if (e.Data is not null) { Output?.Invoke(e.Data); } };
+        _process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { Output?.Invoke(e.Data); } };
         _process.Exited += (_, _) =>
         {
             try { ExitCode = _process?.ExitCode; } catch { }
@@ -121,21 +118,11 @@ public sealed class ServerRunner
         _process.StandardInput.Flush();
     }
 
-    public void RequestMetrics()
-    {
-        if (!IsRunning || !(_serverSoftware.Equals("Paper", StringComparison.OrdinalIgnoreCase) || _serverSoftware.Equals("Purpur", StringComparison.OrdinalIgnoreCase)))
-            return;
-        if (DateTime.UtcNow - _lastMetricsRequest < TimeSpan.FromSeconds(30))
-            return;
-        _lastMetricsRequest = DateTime.UtcNow;
-        try { SendCommand("tps"); } catch { }
-    }
-
     public string GetMetricsSummary()
     {
         if (!IsRunning || _process is null)
             return "Offline";
-        return _metrics.GetSummary(_process, StartedAt);
+        return _metrics.GetSummary(_process);
     }
 
     public void Stop()
