@@ -15,13 +15,15 @@ internal sealed class SetupBootstrapForm : Form
     private readonly TextBox _destination = new();
     private readonly CheckBox _shortcuts = new();
     private readonly Label _status = new();
+    private readonly Label _progressText = new();
+    private readonly ProgressBar _progress = new();
     private readonly Button _install = new();
 
     public SetupBootstrapForm()
     {
         Text = "MISG Setup";
-        ClientSize = new Size(620, 420);
-        MinimumSize = new Size(560, 400);
+        ClientSize = new Size(620, 450);
+        MinimumSize = new Size(560, 430);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
@@ -59,8 +61,20 @@ internal sealed class SetupBootstrapForm : Form
         _status.Size = new Size(560, 48);
         Controls.Add(_status);
 
+        _progressText.Text = "Ready · 0%";
+        _progressText.ForeColor = Color.Silver;
+        _progressText.Location = new Point(30, 330);
+        _progressText.Size = new Size(560, 22);
+        Controls.Add(_progressText);
+
+        _progress.Minimum = 0;
+        _progress.Maximum = 100;
+        _progress.Value = 0;
+        _progress.SetBounds(30, 354, 560, 12);
+        Controls.Add(_progress);
+
         _install.Text = "Download and Install";
-        _install.SetBounds(30, 350, 210, 44);
+        _install.SetBounds(30, 390, 210, 44);
         _install.BackColor = Color.FromArgb(105, 92, 255);
         _install.ForeColor = Color.White;
         _install.FlatStyle = FlatStyle.Flat;
@@ -68,7 +82,7 @@ internal sealed class SetupBootstrapForm : Form
         _install.Click += async (_, _) => await InstallAsync();
         Controls.Add(_install);
 
-        var close = MakeButton("Close", 478, 350, 112, 44);
+        var close = MakeButton("Close", 478, 390, 112, 44);
         close.Click += (_, _) => Close();
         Controls.Add(close);
     }
@@ -100,6 +114,7 @@ internal sealed class SetupBootstrapForm : Form
         }
 
         _install.Enabled = false;
+        SetProgress(0, "Preparing installation...");
         var work = Path.Combine(Path.GetTempPath(), "MISG-Setup-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -108,7 +123,7 @@ internal sealed class SetupBootstrapForm : Form
             var checksumFile = Path.Combine(work, "SHA256SUMS.txt");
             var extract = Path.Combine(work, "package");
 
-            SetStatus("Connecting to the official MISG release...");
+            SetProgress(3, "Connecting to the official MISG release...");
             using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
             await EnsureSuccessAsync(response, "GitHub release lookup");
             using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -118,9 +133,18 @@ internal sealed class SetupBootstrapForm : Form
             if (package.ValueKind == JsonValueKind.Undefined || checksums.ValueKind == JsonValueKind.Undefined)
                 throw new InvalidDataException("No published MISG release package was found. Publish a versioned release first.");
 
-            SetStatus("Downloading MISG files...");
-            await DownloadAsync(GetAssetUrl(package), archive);
-            await DownloadAsync(GetAssetUrl(checksums), checksumFile);
+            SetProgress(5, "Downloading MISG package...");
+            await DownloadAsync(GetAssetUrl(package), archive, (received, total) =>
+            {
+                var value = total > 0 ? 5 + (int)(received * 55L / total) : 5;
+                SetProgress(Math.Clamp(value, 5, 60), $"Downloading MISG package... {FormatBytes(received)} / {FormatBytes(total)}");
+            });
+            SetProgress(62, "Downloading package checksum...");
+            await DownloadAsync(GetAssetUrl(checksums), checksumFile, (received, total) =>
+            {
+                var value = total > 0 ? 62 + (int)(received * 5L / total) : 62;
+                SetProgress(Math.Clamp(value, 62, 67), "Downloading package checksum...");
+            });
 
             var line = (await File.ReadAllLinesAsync(checksumFile)).FirstOrDefault(value => value.EndsWith("  " + PackageName, StringComparison.Ordinal));
             var expected = line?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
@@ -134,25 +158,25 @@ internal sealed class SetupBootstrapForm : Form
                     throw new InvalidDataException("The downloaded package failed SHA-256 verification. Nothing was installed.");
             }
 
-            SetStatus("Extracting and checking installer files...");
+            SetProgress(72, "Verifying package and extracting files...");
             Directory.CreateDirectory(extract);
             ZipFile.ExtractToDirectory(archive, extract);
             if (!File.Exists(Path.Combine(extract, "MISG.Host.exe")))
                 throw new InvalidDataException("The package is missing MISG.Host.exe.");
 
-            SetStatus("Installing MISG and its files to the selected folder...");
+            SetProgress(88, "Installing MISG and creating shortcuts...");
             PortableSetupService.CopyUsbToUsb(extract, _destination.Text, _shortcuts.Checked);
             var installedExe = Path.Combine(_destination.Text, "MISG", "MISG.Host.exe");
             if (!File.Exists(installedExe))
                 throw new FileNotFoundException("MISG was not found after installation.");
 
-            SetStatus("Installation completed successfully.");
-            if (MessageBox.Show(this, "MISG has been installed to the selected folder. Open MISG now?", "Installation complete", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installedExe) { UseShellExecute = true });
+            SetProgress(100, "Installation completed successfully.");
+            MessageBox.Show(this, "MISG has been installed successfully. Setup will now close.", "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Close();
         }
         catch (Exception ex)
         {
-            SetStatus("Installation failed.");
+            SetProgress(_progress.Value, "Installation failed.");
             MessageBox.Show(this, ex.Message, "MISG USB Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
@@ -165,7 +189,8 @@ internal sealed class SetupBootstrapForm : Form
             catch
             {
             }
-            _install.Enabled = true;
+            if (!IsDisposed)
+                _install.Enabled = true;
         }
     }
 
@@ -199,13 +224,46 @@ internal sealed class SetupBootstrapForm : Form
         return uri.ToString();
     }
 
-    private static async Task DownloadAsync(string url, string destination)
+    private static async Task DownloadAsync(string url, string destination, Action<long, long> reportProgress)
     {
         using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
         await EnsureSuccessAsync(response, "Release asset download");
+        var total = response.Content.Headers.ContentLength ?? 0;
         await using var source = await response.Content.ReadAsStreamAsync();
         await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await source.CopyToAsync(target);
+        var buffer = new byte[81920];
+        long received = 0;
+        int read;
+        while ((read = await source.ReadAsync(buffer)) > 0)
+        {
+            await target.WriteAsync(buffer.AsMemory(0, read));
+            received += read;
+            reportProgress(received, total);
+        }
+        reportProgress(received, total);
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes <= 0)
+            return "size unknown";
+        var megabytes = bytes / 1024d / 1024d;
+        return megabytes >= 1024
+            ? $"{megabytes / 1024d:F1} GB"
+            : $"{megabytes:F1} MB";
+    }
+
+    private void SetProgress(int value, string message)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => SetProgress(value, message)));
+            return;
+        }
+
+        _progress.Value = Math.Clamp(value, _progress.Minimum, _progress.Maximum);
+        _progressText.Text = $"{message} · {_progress.Value}%";
+        _status.Text = message;
     }
 
     private void SetStatus(string message)
