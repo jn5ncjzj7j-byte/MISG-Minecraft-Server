@@ -27,6 +27,8 @@ All notable changes to MISG are documented here.
 - Keep Modrinth project icons in temporary memory only, with bounded downloads and no USB image cache.
 
 ### Changed
+- Added previous/next pagination to Modrinth mod, plugin, resource-pack, and datapack search results using the API offset parameter.
+- Decode Modrinth project icons with WebP and other common image formats, and retrieve project icon metadata when search results omit the icon URL.
 - Load Modrinth project icons only when their result rows are drawn, instead of downloading every result icon immediately.
 - Keep icon images in temporary memory only; do not write icon files or an icon cache to the USB/server storage.
 - Limit concurrent icon requests and skip unusually large icon responses.

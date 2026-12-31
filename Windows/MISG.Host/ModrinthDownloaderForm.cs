@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
+using SkiaSharp;
 
 namespace MISG.Host;
 
@@ -10,6 +11,10 @@ public sealed class ModrinthDownloaderForm : Form
     private readonly string _serverDirectory;
     private readonly TextBox _search = new();
     private readonly Button _searchButton = new();
+    private readonly Button _previousPage = new();
+    private readonly Button _nextPage = new();
+    private readonly Label _pageLabel = new();
+    private int _page;
     private readonly ListBox _results = new();
     private readonly ComboBox _versions = new();
     private readonly Button _install = new();
@@ -22,6 +27,7 @@ public sealed class ModrinthDownloaderForm : Form
     private readonly HashSet<string> _iconLoads = new(StringComparer.Ordinal);
     private readonly HashSet<string> _iconFailures = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _iconLoadLimiter = new(4);
+    private readonly HashSet<string> _installedProjectIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Color _surface = Color.FromArgb(24, 30, 42);
     private readonly Color _muted = Color.FromArgb(155, 166, 188);
 
@@ -32,6 +38,7 @@ public sealed class ModrinthDownloaderForm : Form
         _profile = profile;
         _serverDirectory = serverDirectory;
         _plugins = profile.ServerSoftware.Equals("Paper", StringComparison.OrdinalIgnoreCase) || profile.ServerSoftware.Equals("Purpur", StringComparison.OrdinalIgnoreCase);
+        RefreshInstalledProjects();
         Text = _plugins ? "Modrinth Plugin Downloader" : "Modrinth Mod Downloader";
         Size = new Size(1120, 760);
         MinimumSize = new Size(820, 620);
@@ -75,9 +82,11 @@ public sealed class ModrinthDownloaderForm : Form
         header.Controls.Add(_updatesButton);
         root.Controls.Add(header, 0, 0);
 
-        var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 5, 0, 5) };
+        var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Padding = new Padding(0, 5, 0, 5) };
         searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 132));
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
         _search.Dock = DockStyle.Fill;
         _search.Font = new Font("Segoe UI", 12);
         _search.PlaceholderText = "  Search mods, performance, maps, minimaps...";
@@ -96,6 +105,16 @@ public sealed class ModrinthDownloaderForm : Form
         _searchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);
         _searchButton.Click += async (_, _) => await SearchAsync();
         searchRow.Controls.Add(_searchButton, 1, 0);
+        _previousPage.Text = "‹";
+        _previousPage.Dock = DockStyle.Fill;
+        _previousPage.Enabled = false;
+        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(false); } };
+        searchRow.Controls.Add(_previousPage, 2, 0);
+        _nextPage.Text = "›";
+        _nextPage.Dock = DockStyle.Fill;
+        _nextPage.Enabled = false;
+        _nextPage.Click += async (_, _) => { _page++; await SearchAsync(false); };
+        searchRow.Controls.Add(_nextPage, 3, 0);
         root.Controls.Add(searchRow, 0, 1);
 
         var resultsPanel = new Panel { Dock = DockStyle.Fill, BackColor = _surface, Padding = new Padding(12) };
@@ -160,13 +179,26 @@ public sealed class ModrinthDownloaderForm : Form
         root.Controls.Add(bottom, 0, 3);
     }
 
+    private void RefreshInstalledProjects()
+    {
+        _installedProjectIds.Clear();
+        foreach (var addon in LoadInstalledAddons())
+        {
+            if (addon.Loader.Equals(Loader, StringComparison.OrdinalIgnoreCase) && IsAddonFilePresent(addon))
+                _installedProjectIds.Add(addon.ProjectId);
+        }
+    }
+
+    private bool IsProjectInstalled(string projectId) => _installedProjectIds.Contains(projectId);
+
     private void DrawProjectItem(object? sender, DrawItemEventArgs e)
     {
         if (e.Index < 0 || e.Index >= _results.Items.Count)
             return;
         var project = (ModrinthProject)_results.Items[e.Index]!;
         var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-        using var background = new SolidBrush(selected ? Color.FromArgb(55, 62, 88) : _surface);
+        var installed = IsProjectInstalled(project.Id);
+        using var background = new SolidBrush(selected ? Color.FromArgb(55, 62, 88) : installed ? Color.FromArgb(24, 58, 43) : _surface);
         e.Graphics.FillRectangle(background, e.Bounds);
         var iconRect = new Rectangle(e.Bounds.X + 10, e.Bounds.Y + 15, 64, 64);
         using var placeholder = new SolidBrush(Color.FromArgb(48, 56, 75));
@@ -182,7 +214,7 @@ public sealed class ModrinthDownloaderForm : Form
             var size = e.Graphics.MeasureString(initial, initialFont);
             e.Graphics.DrawString(initial, initialFont, initialBrush, iconRect.X + (iconRect.Width - size.Width) / 2, iconRect.Y + (iconRect.Height - size.Height) / 2);
         }
-        using var titleBrush = new SolidBrush(Color.White);
+        using var titleBrush = new SolidBrush(installed ? Color.FromArgb(116, 235, 158) : Color.White);
         using var descriptionBrush = new SolidBrush(_muted);
         using var metaBrush = new SolidBrush(Color.FromArgb(133, 145, 169));
         using var titleFont = new Font("Segoe UI", 11, FontStyle.Bold);
@@ -190,13 +222,18 @@ public sealed class ModrinthDownloaderForm : Form
         e.Graphics.DrawString(project.Title, titleFont, titleBrush, e.Bounds.X + 88, e.Bounds.Y + 12);
         var description = project.Description.Length > 150 ? project.Description[..147] + "..." : project.Description;
         e.Graphics.DrawString(description, bodyFont, descriptionBrush, new RectangleF(e.Bounds.X + 88, e.Bounds.Y + 39, e.Bounds.Width - 105, 32));
-        e.Graphics.DrawString($"{project.Downloads:N0} downloads", bodyFont, metaBrush, e.Bounds.X + 88, e.Bounds.Y + 72);
+        e.Graphics.DrawString(installed ? $"✓ Downloaded · {project.Downloads:N0} downloads" : $"{project.Downloads:N0} downloads", bodyFont, installed ? titleBrush : metaBrush, e.Bounds.X + 88, e.Bounds.Y + 72);
         e.DrawFocusRectangle();
     }
 
-    private async Task SearchAsync()
+    private async Task SearchAsync(bool resetPage = true)
     {
+        if (resetPage)
+            _page = 0;
         _searchButton.Enabled = false;
+        _previousPage.Enabled = false;
+        _nextPage.Enabled = false;
+        _status.ForeColor = _muted;
         _status.Text = "Searching Modrinth...";
         _results.Items.Clear();
         _versions.Items.Clear();
@@ -213,11 +250,12 @@ public sealed class ModrinthDownloaderForm : Form
             });
             var url = "https://api.modrinth.com/v2/search?query=" +
                       Uri.EscapeDataString(_search.Text.Trim()) +
-                      "&limit=50&facets=" + Uri.EscapeDataString(facets);
+                      "&limit=50&offset=" + (_page * 50) + "&facets=" + Uri.EscapeDataString(facets);
             using var response = await Client.GetAsync(url);
             response.EnsureSuccessStatusCode();
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            foreach (var hit in document.RootElement.GetProperty("hits").EnumerateArray())
+            var hits = document.RootElement.GetProperty("hits");
+            foreach (var hit in hits.EnumerateArray())
             {
                 var item = new ModrinthProject(
                     hit.GetProperty("project_id").GetString() ?? "",
@@ -229,7 +267,9 @@ public sealed class ModrinthDownloaderForm : Form
             }
             _status.Text = _results.Items.Count == 0
                 ? "No compatible results. Try another search or check the loader and game version."
-                : $"Found {_results.Items.Count} compatible projects.";
+                : $"Page {_page + 1} · Found {_results.Items.Count} compatible projects.";
+            _previousPage.Enabled = _page > 0;
+            _nextPage.Enabled = hits.GetArrayLength() == 50;
         }
         catch (Exception ex)
         {
@@ -243,12 +283,7 @@ public sealed class ModrinthDownloaderForm : Form
 
     private void RequestProjectIcon(ModrinthProject project)
     {
-        if (string.IsNullOrWhiteSpace(project.IconUrl) ||
-            !Uri.TryCreate(project.IconUrl, UriKind.Absolute, out var iconUri) ||
-            iconUri.Scheme != Uri.UriSchemeHttps ||
-            _icons.ContainsKey(project.Id) ||
-            _iconFailures.Contains(project.Id) ||
-            !_iconLoads.Add(project.Id))
+        if (_icons.ContainsKey(project.Id) || _iconFailures.Contains(project.Id) || !_iconLoads.Add(project.Id))
             return;
 
         _ = LoadProjectIconAsync(project);
@@ -262,7 +297,17 @@ public sealed class ModrinthDownloaderForm : Form
             await _iconLoadLimiter.WaitAsync();
             try
             {
-                using var response = await Client.GetAsync(project.IconUrl, HttpCompletionOption.ResponseHeadersRead);
+                var iconUrl = project.IconUrl;
+                if (string.IsNullOrWhiteSpace(iconUrl) || !Uri.TryCreate(iconUrl, UriKind.Absolute, out var iconUri) || iconUri.Scheme != Uri.UriSchemeHttps)
+                {
+                    using var metadataResponse = await Client.GetAsync("https://api.modrinth.com/v2/project/" + Uri.EscapeDataString(project.Id));
+                    metadataResponse.EnsureSuccessStatusCode();
+                    using var metadata = JsonDocument.Parse(await metadataResponse.Content.ReadAsStringAsync());
+                    iconUrl = metadata.RootElement.TryGetProperty("icon_url", out var metadataIcon) ? metadataIcon.GetString() ?? "" : "";
+                }
+                if (!Uri.TryCreate(iconUrl, UriKind.Absolute, out var validIconUri) || validIconUri.Scheme != Uri.UriSchemeHttps)
+                    throw new InvalidDataException("No valid project icon URL was provided.");
+                using var response = await Client.GetAsync(validIconUri, HttpCompletionOption.ResponseHeadersRead);
                 response.EnsureSuccessStatusCode();
                 if (response.Content.Headers.ContentLength is long length && length > 2 * 1024 * 1024)
                     throw new InvalidDataException("The project icon is larger than the allowed image size.");
@@ -277,9 +322,13 @@ public sealed class ModrinthDownloaderForm : Form
                         throw new InvalidDataException("The project icon is larger than the allowed image size.");
                     await buffer.WriteAsync(chunk.AsMemory(0, read));
                 }
-                buffer.Position = 0;
-                using var source = Image.FromStream(buffer);
-                bitmap = new Bitmap(source, new Size(64, 64));
+                using var decoded = SKBitmap.Decode(buffer.ToArray()) ?? throw new InvalidDataException("The project icon could not be decoded.");
+                using var resized = decoded.Resize(new SKImageInfo(64, 64), SKFilterQuality.Medium) ?? throw new InvalidDataException("The project icon could not be resized.");
+                using var image = SKImage.FromBitmap(resized);
+                using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var png = new MemoryStream(encoded.ToArray());
+                using var source = System.Drawing.Image.FromStream(png);
+                bitmap = new Bitmap(source);
             }
             finally
             {
@@ -299,7 +348,7 @@ public sealed class ModrinthDownloaderForm : Form
         finally
         {
             bitmap?.Dispose();
-            if (!IsDisposed && bitmap is null && !_icons.ContainsKey(project.Id))
+            if (!IsDisposed && !_icons.ContainsKey(project.Id))
                 _iconFailures.Add(project.Id);
             _iconLoads.Remove(project.Id);
         }
@@ -392,8 +441,8 @@ public sealed class ModrinthDownloaderForm : Form
             if (resolution.Files.Count == 0)
             {
                 _progress.Value = 100;
+                _status.ForeColor = Color.FromArgb(116, 235, 158);
                 _status.Text = "All selected mods and required dependencies are already installed.";
-                MessageBox.Show(this, _status.Text, "Nothing to install", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -480,9 +529,11 @@ public sealed class ModrinthDownloaderForm : Form
                 SaveInstalledAddon(new InstalledAddon(item.ProjectId, item.Name, item.VersionId, item.VersionNumber, safeFileName, Loader));
             }
 
+            RefreshInstalledProjects();
+            _results.Invalidate();
             _progress.Value = 100;
+            _status.ForeColor = Color.FromArgb(116, 235, 158);
             _status.Text = "Installed " + resolution.Files.Count + " add-on(s), including required dependencies. Restart the server to load them.";
-            MessageBox.Show(this, _status.Text, "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {

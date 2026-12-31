@@ -18,7 +18,8 @@ Server features currently present in the source:
 - Both-editions setup using Java Paper or Fabric with Geyser and Floodgate.
 - Explicit Minecraft EULA acceptance before creating a Java server.
 - Server profile management, console commands, start/stop, and software switching.
-- Modrinth project search, mod/plugin installation, and update checks for tracked add-ons.
+- Modrinth project search, mod/plugin installation, and update checks for tracked add-ons, with previous/next result pages and support for WebP project icons.
+- Modrinth resource-pack and datapack browsers include previous/next result pages.
 - Modrinth API browsers for resource packs and datapacks; resource packs apply their CDN URL and SHA-1 to `server.properties`, while datapacks install into the selected world's `datapacks` folder.
 - Searchable `server.properties` editor with true/false dropdowns, numeric/text editing, and `white-list=false` as the default when unset.
 - Manual world backup, restore, ZIP import/export, and backup retention.
