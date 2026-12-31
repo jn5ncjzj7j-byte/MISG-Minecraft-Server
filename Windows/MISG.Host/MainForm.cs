@@ -153,7 +153,7 @@ public sealed class MainForm : Form
         sidebar.Controls.Add(new Label { Text = "STORAGE MODE\nServer files stay in your selected folder or USB drive", ForeColor = Color.FromArgb(155, 165, 185), AutoSize = true, Location = new Point(18, 570), Anchor = AnchorStyles.Bottom | AnchorStyles.Left });
 
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 24, 28, 20), RowCount = 5, ColumnCount = 1, BackColor = _background };
-        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 86));
+        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
         main.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -166,13 +166,14 @@ public sealed class MainForm : Form
         _status.Text = "●  OFFLINE";
         _status.ForeColor = Color.FromArgb(155, 165, 185);
         _status.AutoSize = true;
-        _status.Location = new Point(3, 48);
-        header.Controls.Add(_status);
         _deviceUsage.ForeColor = Color.FromArgb(155, 165, 185);
         _deviceUsage.AutoSize = true;
         _deviceUsage.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _deviceUsage.Location = new Point(430, 48);
+        _deviceUsage.Location = new Point(430, 38);
         header.Controls.Add(_deviceUsage);
+        _status.Location = new Point(430, 64);
+        _status.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        header.Controls.Add(_status);
 
         var summary = new Panel { Dock = DockStyle.Fill, BackColor = _panel, Padding = new Padding(18) };
         main.Controls.Add(summary, 0, 1);
