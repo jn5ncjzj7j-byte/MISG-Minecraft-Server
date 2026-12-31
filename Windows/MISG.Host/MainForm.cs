@@ -1206,7 +1206,7 @@ public sealed class MainForm : Form
         _localIp.Text = localAddress is null
             ? "Local IP: unavailable"
             : "Local IP: " + localAddress + (port is null ? "" : ":" + port);
-        var playitAddress = NetworkStatusService.GetPlayitTunnelAddress();
+        var playitAddress = NetworkStatusService.GetPlayitTunnelAddress(port);
         _playitIp.Text = "Playit IP: " + (playitAddress ?? (PlayitAgentService.IsServiceRunning() ? "Waiting for tunnel" : "Not connected"));
     }
 
