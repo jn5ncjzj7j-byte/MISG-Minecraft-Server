@@ -10,6 +10,7 @@ public sealed class ServerPropertiesForm : Form
 
     public ServerPropertiesForm(string serverDirectory, string edition)
     {
+        ResponsiveLayout.Enable(this);
         _propertiesPath = Path.Combine(serverDirectory, "server.properties");
         if (!File.Exists(_propertiesPath))
             File.WriteAllText(_propertiesPath, "");
