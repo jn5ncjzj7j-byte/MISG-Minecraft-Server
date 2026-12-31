@@ -10,7 +10,8 @@ All notable changes to MISG are documented here.
 - Automatic launch of MISG after Setup completes installation.
 
 ### Changed
-- Removed custom proportional control positioning and sizing from the shared responsive layout helper. WinForms now handles Anchor, Dock, TableLayoutPanel, FlowLayoutPanel, and DPI layout natively.
+- Removed custom proportional control positioning and sizing from the shared responsive layout helper.
+- Combined the dashboard Start and Stop actions into one state-aware button and repurposed the former Stop button as Restart Server. WinForms now handles Anchor, Dock, TableLayoutPanel, FlowLayoutPanel, and DPI layout natively.
 - Increased minimum window sizes on dialogs whose fixed-position action controls were clipped at their previous minimum sizes.
 - Made the player manager a fixed-size dialog and added a minimum size to the datapack manager.
 - Release builds now stamp the application version from the Git tag so the updater can compare installed and published versions.
