@@ -648,6 +648,37 @@ public sealed class ModrinthDownloaderForm : Form
         foreach (var root in roots)
             await VisitAsync(root, false);
 
+        foreach (var item in resolved.Values.ToList())
+        {
+            foreach (var dependency in item.Dependencies.Where(entry => entry.Type.Equals("incompatible", StringComparison.OrdinalIgnoreCase)))
+            {
+                var targetProjectId = dependency.ProjectId;
+                ModrinthFile? targetVersion = null;
+                if (string.IsNullOrWhiteSpace(targetProjectId) && !string.IsNullOrWhiteSpace(dependency.VersionId))
+                {
+                    try
+                    {
+                        targetVersion = await GetVersionByIdAsync(dependency.VersionId, "");
+                        targetProjectId = targetVersion?.ProjectId;
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(targetProjectId))
+                    continue;
+
+                var planned = resolved.TryGetValue(targetProjectId, out var plannedItem);
+                var installedMatch = installed.FirstOrDefault(entry => entry.ProjectId.Equals(targetProjectId, StringComparison.OrdinalIgnoreCase));
+                var versionMatches = string.IsNullOrWhiteSpace(dependency.VersionId) ||
+                    (planned && plannedItem!.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase)) ||
+                    (installedMatch is not null && installedMatch.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase));
+                if ((planned || installedMatch is not null) && versionMatches)
+                    conflicts.Add(item.Name + " is incompatible with " + targetProjectId + ".");
+            }
+        }
+
         foreach (var rootId in rootIds)
         {
             var selectedVersions = roots.Where(item => item.ProjectId.Equals(rootId, StringComparison.OrdinalIgnoreCase)).ToList();
