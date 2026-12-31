@@ -261,7 +261,7 @@ public sealed class MainForm : Form
 
         var playitButton = MakeButton("Connect Playit", Color.FromArgb(55, 62, 78), Color.White);
         playitButton.Size = new Size(145, 42);
-        playitButton.Click += (_, _) => { if (PlayitAgentService.ConnectIfInstalled()) AppendConsole("Playit agent launched or is already running."); else { using var setup = new PlayitSetupForm(); setup.ShowDialog(this); } };
+        playitButton.Click += (_, _) => { if (PlayitAgentService.ConnectIfInstalled(GetSelectedPlayitPort())) AppendConsole("Playit opened for setup. Its window will close after the selected server tunnel is connected; the background service will remain running."); else { using var setup = new PlayitSetupForm(); setup.ShowDialog(this); } };
         actions.Controls.Add(playitButton);
 
         var usbSetupButton = MakeButton("Install / Copy MISG", Color.FromArgb(55, 62, 78), Color.White);
@@ -1189,6 +1189,14 @@ public sealed class MainForm : Form
 
         runner.RequestMetrics();
         _deviceUsage.Text = "Device Usage  ·  " + runner.GetMetricsSummary();
+    }
+
+    private int? GetSelectedPlayitPort()
+    {
+        if (_profiles.SelectedItem is not ServerProfile profile)
+            return null;
+        var directory = _store.GetDirectory(profile);
+        return NetworkStatusService.GetServerPort(directory, profile.Edition);
     }
 
     private async Task UpdateNetworkInformationAsync(ServerProfile? profile)
