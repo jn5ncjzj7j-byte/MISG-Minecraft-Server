@@ -794,6 +794,8 @@ public sealed class MainForm : Form
         if (_activeConsoleProfileId != profile?.Id)
         {
             _activeConsoleProfileId = profile?.Id;
+            _ = UpdateNetworkInformationAsync(profile);
+            _lastNetworkRefresh = DateTime.UtcNow;
             _console.ReadOnly = true;
             _console.Clear();
             _consoleInputStart = 0;
@@ -809,7 +811,6 @@ public sealed class MainForm : Form
         _console.ReadOnly = !running;
         if (running && _consoleInputStart == 0)
             AppendConsolePrompt();
-        UpdateNetworkInformationAsync(profile);
     }
 
     private async void StartServer()
