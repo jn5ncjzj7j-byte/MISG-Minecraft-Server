@@ -91,36 +91,33 @@ public static class PortableSetupService
 
     private static void CreateLaunchers(string installDirectory)
     {
-        var usbLauncher = Path.Combine(installDirectory, "Start-MISG.cmd");
-        File.WriteAllText(usbLauncher, "@echo off\r\nstart \"\" \"%~dp0MISG.Host.exe\"\r\n");
+        var executable = Path.Combine(installDirectory, "MISG.Host.exe");
+        var iconPath = Path.Combine(installDirectory, "Assets", "logo.ico");
+        if (!File.Exists(executable))
+            throw new FileNotFoundException("MISG executable was not found for shortcut creation.", executable);
 
-        TryCreateWindowsShortcut(Path.Combine(installDirectory, "MISG USB.lnk"), usbLauncher, installDirectory);
         var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         var startMenu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-        var localExecutable = Path.Combine(installDirectory, "MISG.Host.exe");
-        var launcherBody = "@echo off\r\nset \"MISG_EXE=" + localExecutable + "\"\r\nif not exist \"%MISG_EXE%\" set \"MISG_EXE=\"\r\nfor %%D in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do if not defined MISG_EXE if exist \"%%D:\\MISG\\MISG-PORTABLE.ID\" set \"MISG_EXE=%%D:\\MISG\\MISG.Host.exe\"\r\nif not defined MISG_EXE (echo MISG installation was not found. & pause & exit /b 1)\r\nstart \"\" \"%MISG_EXE%\"\r\n";
         Directory.CreateDirectory(desktop);
         Directory.CreateDirectory(startMenu);
-        var desktopLauncher = Path.Combine(desktop, "MISG USB.cmd");
-        var startMenuLauncher = Path.Combine(startMenu, "MISG USB.cmd");
-        File.WriteAllText(desktopLauncher, launcherBody);
-        File.WriteAllText(startMenuLauncher, launcherBody);
-        TryCreateWindowsShortcut(Path.Combine(desktop, "MISG USB.lnk"), desktopLauncher, desktop);
-        TryCreateWindowsShortcut(Path.Combine(startMenu, "MISG USB.lnk"), startMenuLauncher, startMenu);
+
+        TryCreateWindowsShortcut(Path.Combine(installDirectory, "MISG.lnk"), executable, installDirectory, iconPath);
+        TryCreateWindowsShortcut(Path.Combine(desktop, "MISG.lnk"), executable, installDirectory, iconPath);
+        TryCreateWindowsShortcut(Path.Combine(startMenu, "MISG.lnk"), executable, installDirectory, iconPath);
     }
 
-    private static void TryCreateWindowsShortcut(string shortcutPath, string launcherPath, string workingDirectory)
+    private static void TryCreateWindowsShortcut(string shortcutPath, string executablePath, string workingDirectory, string iconPath)
     {
         try
         {
-            CreateWindowsShortcut(shortcutPath, launcherPath, workingDirectory);
+            CreateWindowsShortcut(shortcutPath, executablePath, workingDirectory, iconPath);
         }
         catch
         {
         }
     }
 
-    private static void CreateWindowsShortcut(string shortcutPath, string launcherPath, string workingDirectory)
+    private static void CreateWindowsShortcut(string shortcutPath, string executablePath, string workingDirectory, string iconPath)
     {
         var shellType = Type.GetTypeFromProgID("WScript.Shell");
         if (shellType is null)
