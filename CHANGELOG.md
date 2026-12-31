@@ -4,6 +4,11 @@ All notable changes to MISG are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- Replaced the Playit standalone-only download with the official signed Windows MSI installer, verified by SHA-256, so MISG installs and checks the `playitd` background service before connecting.
+- Added Windows service detection and startup handling; the Playit tray app is opened after the background service is confirmed running.
+
+
 ### Added
 - Automatic GitHub stable-release checks every 60 seconds with an Update now prompt.
 - Verified release-package download using the published SHA-256 checksum.
