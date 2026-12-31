@@ -61,16 +61,21 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Set release version
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/*') { $env:GITHUB_REF_NAME.TrimStart('v', 'V') } else { '0.4.1' }
+          "MISG_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
       - name: Publish portable MISG server app
-        run: dotnet publish Windows/MISG.Host/MISG.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+        run: dotnet publish Windows/MISG.Host/MISG.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$env:MISG_VERSION -o publish
       - name: Publish Windows USB automation agent
-        run: dotnet publish Windows/MISG.Agent/MISG.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+        run: dotnet publish Windows/MISG.Agent/MISG.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$env:MISG_VERSION -o publish
       - name: Publish standalone MISG USB setup app
-        run: dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o setup-publish
+        run: dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$env:MISG_VERSION -o setup-publish
       - name: Sign Windows executables when a trusted certificate is configured
         if: ${{ env.MISG_SIGNING_CERTIFICATE_PFX_BASE64 != '' && env.MISG_SIGNING_CERTIFICATE_PASSWORD != '' }}
         shell: pwsh
