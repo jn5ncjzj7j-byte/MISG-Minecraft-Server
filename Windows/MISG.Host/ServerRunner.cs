@@ -50,8 +50,8 @@ public sealed class ServerRunner
             start.FileName = javaExecutable;
             var minRam = profile.MinRamMb < 512 ? 512 : profile.MinRamMb;
             var maxRam = profile.MaxRamMb < minRam ? minRam : profile.MaxRamMb;
-            if (maxRam > 65536)
-                throw new InvalidOperationException("Maximum RAM cannot exceed 65536 MB.");
+            if (maxRam > 1048576)
+                throw new InvalidOperationException("Maximum RAM cannot exceed 1048576 MB.");
             var usesArgumentFile = profile.ServerSoftware.Equals("Forge", StringComparison.OrdinalIgnoreCase) ||
                                    profile.ServerSoftware.Equals("NeoForge", StringComparison.OrdinalIgnoreCase);
             if (usesArgumentFile && File.Exists(Path.Combine(directory, "user_jvm_args.txt")))
