@@ -4,6 +4,18 @@ All notable changes to MISG are documented here.
 
 ## [Unreleased]
 
+### Added
+- Added separate Copy actions for the dashboard Local IP and Playit Tunnel Address.
+- Added multi-select Modrinth installation with one batch install action.
+- Added automatic installation of required Modrinth dependencies.
+- Added dependency conflict checks for incompatible versions and explicitly incompatible projects.
+
+### Changed
+- Read Playit tunnel status and display addresses through the official Windows named-pipe IPC instead of parsing Playit log files.
+- Match the displayed Playit tunnel to the selected Minecraft server port when multiple tunnels exist.
+- Run network status refreshes asynchronously so a slow Playit response does not block the dashboard.
+- Keep Modrinth project icons in temporary memory only, with bounded downloads and no USB image cache.
+
 ### Changed
 - Load Modrinth project icons only when their result rows are drawn, instead of downloading every result icon immediately.
 - Keep icon images in temporary memory only; do not write icon files or an icon cache to the USB/server storage.
