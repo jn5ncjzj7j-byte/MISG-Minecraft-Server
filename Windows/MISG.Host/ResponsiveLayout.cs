@@ -18,6 +18,7 @@ public static class ResponsiveLayout
         form.AutoScaleMode = AutoScaleMode.Dpi;
         form.Shown += (_, _) =>
         {
+            EnsureScrollable(form);
             var controls = new Dictionary<Control, ControlState>();
             var sizes = new Dictionary<Control, Size>();
             Capture(form, controls, sizes);
@@ -35,6 +36,25 @@ public static class ResponsiveLayout
                 }
             };
         };
+    }
+
+    private static void EnsureScrollable(Control parent)
+    {
+        if (parent is ScrollableControl scrollable && parent.Controls.Count > 0)
+        {
+            var visible = parent.Controls.Cast<Control>().Where(child => child.Visible).ToList();
+            var right = visible.Select(child => child.Right).DefaultIfEmpty(0).Max();
+            var bottom = visible.Select(child => child.Bottom).DefaultIfEmpty(0).Max();
+            if (right > parent.ClientSize.Width || bottom > parent.ClientSize.Height)
+            {
+                scrollable.AutoScroll = true;
+                scrollable.AutoScrollMinSize = new Size(Math.Max(parent.ClientSize.Width, right + 8), Math.Max(parent.ClientSize.Height, bottom + 8));
+            }
+        }
+
+        foreach (Control child in parent.Controls)
+            if (child.HasChildren)
+                EnsureScrollable(child);
     }
 
     private static void Capture(Control parent, Dictionary<Control, ControlState> controls, Dictionary<Control, Size> sizes)
