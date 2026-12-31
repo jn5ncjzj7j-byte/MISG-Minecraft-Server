@@ -72,16 +72,17 @@ public sealed class SetupWizardForm : Form
         });
         Controls.Add(new Label
         {
-            Text = "MISG downloads supported server software and stores everything in your selected USB location.",
+            Text = "MISG downloads supported server software and stores everything in your selected folder or USB drive.",
             ForeColor = Color.FromArgb(165, 175, 195),
-            AutoSize = true,
+            AutoSize = false,
+            Size = new Size(720, 38),
             Location = new Point(103, 65)
         });
 
         var content = new Panel
         {
-            Location = new Point(28, 108),
-            Size = new Size(688, 400),
+            Location = new Point(28, 120),
+            Size = new Size(788, 440),
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
             BackColor = _panel
         };
@@ -129,7 +130,7 @@ public sealed class SetupWizardForm : Form
         _version.Items.Add("Loading official Minecraft versions...");
         _version.SelectedIndex = 0;
         content.Controls.Add(_version);
-        _versionSearchLabel.Text = "Find a version online or on this USB";
+        _versionSearchLabel.Text = "Find a version online or in your storage";
         _versionSearchLabel.AutoSize = true;
         _versionSearchLabel.Location = new Point(355, 178);
         _versionSearchLabel.ForeColor = Color.FromArgb(205, 215, 230);
@@ -182,18 +183,20 @@ public sealed class SetupWizardForm : Form
         _status.Text = "Loading the official Minecraft version list...";
         _status.ForeColor = Color.FromArgb(175, 185, 205);
         _status.AutoSize = true;
-        _status.Location = new Point(28, 526);
+        _status.Location = new Point(28, 575);
+        _status.AutoSize = false;
+        _status.Size = new Size(788, 24);
         _status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         Controls.Add(_status);
 
-        _progress.Location = new Point(28, 555);
-        _progress.Size = new Size(688, 12);
+        _progress.Location = new Point(28, 605);
+        _progress.Size = new Size(788, 12);
         _progress.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _progress.Style = ProgressBarStyle.Continuous;
         Controls.Add(_progress);
 
         _install.Text = "Download and install";
-        _install.Location = new Point(506, 580);
+        _install.Location = new Point(606, 638);
         _install.Size = new Size(210, 46);
         _install.Anchor = AnchorStyles.Right | AnchorStyles.Bottom;
         _install.BackColor = _accent;
@@ -204,7 +207,7 @@ public sealed class SetupWizardForm : Form
         _install.Click += async (_, _) => await InstallAsync();
         Controls.Add(_install);
 
-        var cancel = MakeButton("Cancel", 28, 580, 120, 46, Color.FromArgb(55, 62, 78));
+        var cancel = MakeButton("Cancel", 28, 638, 120, 46, Color.FromArgb(55, 62, 78));
         cancel.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
         cancel.DialogResult = DialogResult.Cancel;
         Controls.Add(cancel);
@@ -331,7 +334,7 @@ public sealed class SetupWizardForm : Form
             if (_version.Items.Count > 0)
             {
                 _version.Enabled = true;
-                _status.Text = $"Loaded {_releases.Count} official releases and checked USB installations.";
+                _status.Text = $"Loaded {_releases.Count} official releases and checked local installations.";
                 UpdateSuggestedName();
             }
             else
@@ -368,7 +371,7 @@ public sealed class SetupWizardForm : Form
         _version.BeginUpdate();
         _version.Items.Clear();
         foreach (var version in localMatches)
-            _version.Items.Add("USB · " + version);
+            _version.Items.Add("Local · " + version);
         foreach (var version in matches.Where(version => !localMatches.Contains(version, StringComparer.OrdinalIgnoreCase)))
             _version.Items.Add("Online · " + version);
         _version.EndUpdate();
@@ -379,8 +382,8 @@ public sealed class SetupWizardForm : Form
             _version.SelectedIndex = 0;
         _version.Enabled = _version.Items.Count > 0;
         _status.Text = _version.Items.Count == 0
-            ? "No matching versions found online or on this USB."
-            : $"Found {localMatches.Count} on USB and {matches.Count} online.";
+            ? "No matching versions found online or in this storage folder."
+            : $"Found {localMatches.Count} locally and {matches.Count} online.";
         UpdateSuggestedName();
     }
 
