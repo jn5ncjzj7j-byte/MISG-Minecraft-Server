@@ -24,6 +24,7 @@ public sealed class ModrinthDownloaderForm : Form
 
     public ModrinthDownloaderForm(ServerProfile profile, string serverDirectory)
     {
+        ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
         _profile = profile;
         _serverDirectory = serverDirectory;
