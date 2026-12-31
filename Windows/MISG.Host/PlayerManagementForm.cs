@@ -10,6 +10,7 @@ public sealed class PlayerManagementForm : Form
 
     public PlayerManagementForm(string edition, Action<string> sendCommand)
     {
+        MISG.Host.ResponsiveLayout.Enable(this);
         _edition = edition;
         _sendCommand = sendCommand;
         Text = "Player manager";
