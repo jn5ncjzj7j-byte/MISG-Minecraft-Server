@@ -24,7 +24,7 @@ Server features currently present in the source:
 - Searchable `server.properties` editor with true/false dropdowns, numeric/text editing, and `white-list=false` as the default when unset.
 - Manual world backup, restore, ZIP import/export, and backup retention.
 - Server properties, player, datapack, resource-pack, and Java memory settings managers.
-- Runtime metrics, USB health checks, port availability checks, crash recovery, and scheduled restarts.
+- Runtime metrics, storage health checks, port availability checks, crash recovery, and scheduled restarts.
 - Import existing Java/Bedrock server folders into MISG storage, duplicate server profiles, and save/apply per-server `server.properties` presets.
 - Optional scheduled world backups with per-server intervals and automatic retention; automatic backups run only while the server is stopped.
 - Player join/leave history, a live console monitor for multiple running servers, and a world manager for importing/exporting ZIP worlds and switching the active world.
@@ -180,7 +180,7 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 - [x] Crash recovery and scheduled server restart options
 - [x] Playit setup and optional auto-connect
 - [x] Removable-drive detection and Windows sign-in automation
-- [x] USB health and server port availability checks
+- [x] Storage health and server port availability checks
 - [x] Download retries and Mojang SHA-1 verification for Vanilla server JARs
 - [x] Uninstall failure logging
 - [x] Windows CI build, publish, artifact packaging, and tag-triggered release workflow
