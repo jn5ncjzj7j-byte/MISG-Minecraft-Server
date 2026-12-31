@@ -28,7 +28,10 @@ public sealed class ServerRunner
             throw new InvalidOperationException("Accept the Minecraft EULA in the setup wizard before starting this server.");
 
         if (profile.Edition == "Java")
+        {
             File.WriteAllText(Path.Combine(directory, "eula.txt"), "eula=true" + Environment.NewLine);
+            EnsureDefaultWhitelistDisabled(directory);
+        }
 
         var start = new ProcessStartInfo
         {
@@ -89,6 +92,25 @@ public sealed class ServerRunner
         _process.BeginErrorReadLine();
         StateChanged?.Invoke(true);
         Output?.Invoke("Server process started.");
+    }
+
+    private static void EnsureDefaultWhitelistDisabled(string directory)
+    {
+        var path = Path.Combine(directory, "server.properties");
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+        var index = lines.FindIndex(line => line.TrimStart().StartsWith("white-list=", StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
+        {
+            var value = lines[index][(lines[index].IndexOf('=') + 1)..].Trim();
+            if (value.Length > 0)
+                return;
+            lines[index] = "white-list=false";
+        }
+        else
+        {
+            lines.Add("white-list=false");
+        }
+        File.WriteAllLines(path, lines);
     }
 
     public void SendCommand(string command)
