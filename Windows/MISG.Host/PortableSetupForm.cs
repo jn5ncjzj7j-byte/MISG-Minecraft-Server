@@ -63,7 +63,7 @@ public sealed class PortableSetupForm : Form
         _shortcuts.Location = new Point(28, 310);
         Controls.Add(_shortcuts);
 
-        _status.Text = "Choose a destination USB folder to begin.";
+        _status.Text = "Choose a destination folder on this PC or a USB drive to begin.";
         _status.ForeColor = Color.Silver;
         _status.AutoSize = true;
         _status.Location = new Point(28, 354);
@@ -121,7 +121,7 @@ public sealed class PortableSetupForm : Form
 
     private void Browse(TextBox target)
     {
-        using var picker = new FolderBrowserDialog { Description = "Choose a USB folder", UseDescriptionForTitle = true, ShowNewFolderButton = true };
+        using var picker = new FolderBrowserDialog { Description = "Choose a folder on this PC or a USB drive", UseDescriptionForTitle = true, ShowNewFolderButton = true };
         if (picker.ShowDialog(this) == DialogResult.OK)
             target.Text = picker.SelectedPath;
     }
