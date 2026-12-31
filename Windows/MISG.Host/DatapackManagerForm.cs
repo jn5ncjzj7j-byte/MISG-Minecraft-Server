@@ -18,6 +18,7 @@ public sealed class DatapackManagerForm : Form
         Directory.CreateDirectory(_datapacksDirectory);
         Text = "Datapack manager · " + profile.Name;
         Size = new Size(600, 420);
+        MinimumSize = new Size(600, 420);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
