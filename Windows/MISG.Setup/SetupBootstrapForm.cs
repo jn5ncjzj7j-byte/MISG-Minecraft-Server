@@ -10,7 +10,7 @@ namespace MISG.Setup;
 
 internal sealed class SetupBootstrapForm : Form
 {
-    private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-USB";
+    private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-Server";
     private const string PackageName = "MISG-Minecraft-USB-Windows-x64.zip";
     private static readonly HttpClient Client = CreateHttpClient();
     private readonly TextBox _destination = new();

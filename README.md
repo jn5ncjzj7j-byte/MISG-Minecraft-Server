@@ -9,7 +9,7 @@ A Windows application for creating and managing Minecraft Java Edition, Bedrock 
 <details>
 <summary>Current status</summary>
 
-The current Windows source includes the Host app, USB automation Agent, and single-file Setup app. The Setup app downloads the published package, checks its SHA-256 checksum, and installs it to a selected USB drive or any writable local folder. MISG can also use an existing folder as its data location, so a USB drive is optional. Copy, repair/update, and shortcuts for local-folder and removable-drive installs are implemented in the source.
+The current Windows source includes the Host app, storage automation Agent, and single-file Setup app. The Setup app downloads the published package, checks its SHA-256 checksum, and installs it to a folder you choose on the PC, an external drive, or a USB drive. Copy, repair/update, and shortcuts for local-folder and removable-drive installs are implemented in the source.
 
 Server features currently present in the source:
 
@@ -24,7 +24,7 @@ Server features currently present in the source:
 - Searchable `server.properties` editor with true/false dropdowns, numeric/text editing, and `white-list=false` as the default when unset.
 - Manual world backup, restore, ZIP import/export, and backup retention.
 - Server properties, player, datapack, resource-pack, and Java memory settings managers.
-- Runtime metrics, USB health checks, port availability checks, crash recovery, and scheduled restarts.
+- Runtime metrics, storage health checks, port availability checks, crash recovery, and scheduled restarts.
 - Import existing Java/Bedrock server folders into MISG storage, duplicate server profiles, and save/apply per-server `server.properties` presets.
 - Optional scheduled world backups with per-server intervals and automatic retention; automatic backups run only while the server is stopped.
 - Player join/leave history, a live console monitor for multiple running servers, and a world manager for importing/exporting ZIP worlds and switching the active world.
@@ -48,7 +48,7 @@ MISG is maintained in one repository. The current release target is **Windows on
 
 Linux is a possible future target. When Linux support is started, it should be added inside this repository as a separate platform implementation. Shared server-management logic should be extracted or reused where it is genuinely platform-independent, while installers, process management, file-system integration, and desktop integration remain platform-specific. Do not add placeholder Linux binaries or claim Linux support before they are implemented and tested.
 
-macOS is not currently planned. iOS and iPadOS are separate app platforms and are not part of the current Windows USB application.
+macOS is not currently planned. iOS and iPadOS are separate app platforms and are not part of the current Windows application.
 
 </details>
 
@@ -90,11 +90,11 @@ Use a USB 3.0 or faster drive. A portable SSD is preferable for large worlds and
 
 1. Download only `MISG.Setup.exe` from the latest GitHub Actions build artifact or versioned GitHub Release.
 2. Run `MISG.Setup.exe` on a Windows x64 PC.
-3. Choose a USB drive or a folder on your PC and press **Download and Install**.
+3. Choose a folder on your PC, external drive, or USB drive and press **Download and Install**.
 4. The setup downloads and verifies the application package automatically. It uses a temporary folder on the PC and removes it after installation.
-5. Open MISG from the USB or use the shortcut you selected.
+5. Open MISG from the selected folder or use the shortcut you selected.
 
-A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable folder or USB drive.
+A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable destination folder.
 
 </details>
 
@@ -122,7 +122,7 @@ If you use a removable drive, stop the server and wait for it to exit before saf
 <details>
 <summary>Server software</summary>
 
-- Java: downloads supported Vanilla, Paper, or Fabric server files and a matching USB-local Java runtime.
+- Java: downloads supported Vanilla, Paper, or Fabric server files and a matching portable Java runtime stored with MISG data.
 - Bedrock: imports an extracted official Bedrock Dedicated Server folder.
 - Both: creates a Java Paper or Fabric profile and installs Geyser and Floodgate for Bedrock crossplay.
 
@@ -158,9 +158,9 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 The percentage tracks implementation milestones only. It is not a test-pass rate or a release-readiness score. Items marked complete still require Windows runtime verification.
 
 - [x] Windows Host, automation Agent, and Setup application structure
-- [x] Portable USB data layout and server profile management
+- [x] Portable data layout and server profile management
 - [x] Single-file bootstrap installer with package SHA-256 verification
-- [x] USB-to-USB copy, repair/update, and removable-drive-aware shortcuts
+- [x] Copy, repair/update, and removable-drive-aware shortcuts for selected storage locations
 - [x] Java Vanilla, Paper, and Fabric setup with portable Java runtimes
 - [x] Purpur, Forge, NeoForge, and Spigot installer paths
 - [x] Official Windows Bedrock Dedicated Server download/import path
@@ -179,8 +179,8 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 - [x] Java memory settings and runtime metrics display
 - [x] Crash recovery and scheduled server restart options
 - [x] Playit setup and optional auto-connect
-- [x] USB detection and Windows sign-in automation
-- [x] USB health and server port availability checks
+- [x] Removable-drive detection and Windows sign-in automation
+- [x] Storage health and server port availability checks
 - [x] Download retries and Mojang SHA-1 verification for Vanilla server JARs
 - [x] Uninstall failure logging
 - [x] Windows CI build, publish, artifact packaging, and tag-triggered release workflow
@@ -188,7 +188,7 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 - [x] Resume interrupted server/package downloads where the source supports HTTP range requests
 - [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
-- [ ] Complete USB portability tests across different PCs, drive letters, reconnects, and uninstall scenarios
+- [ ] Complete storage portability tests across different PCs, drive letters, removable-drive reconnects, and uninstall scenarios
 - [ ] Add secure remote management for trusted devices
 
 </details>
