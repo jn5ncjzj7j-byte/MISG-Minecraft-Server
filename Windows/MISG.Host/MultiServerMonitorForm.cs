@@ -16,6 +16,7 @@ public sealed class MultiServerMonitorForm : Form
 
     public MultiServerMonitorForm(List<(ServerProfile profile, ServerRunner runner)> active)
     {
+        MISG.Host.ResponsiveLayout.Enable(this);
         Text = "MISG · Multi-server console";
         Size = new Size(920, 620);
         MinimumSize = new Size(720, 460);
