@@ -7,6 +7,7 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         var backgroundLaunch = args.Any(arg => arg.Equals("--background", StringComparison.OrdinalIgnoreCase));
+        UpdateChecker.Start();
         Application.Run(new MainForm(backgroundLaunch));
     }
 }
