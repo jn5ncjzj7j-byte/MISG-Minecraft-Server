@@ -1,0 +1,172 @@
+using System.Drawing;
+using System.IO.Compression;
+
+namespace MISG.Host;
+
+public sealed class WorldManagerForm : Form
+{
+    private readonly ServerProfile _profile;
+    private readonly string _serverDirectory;
+    private readonly string _worldRoot;
+    private readonly ListBox _worlds = new();
+    private readonly Label _status = new();
+
+    public WorldManagerForm(ServerProfile profile, string serverDirectory)
+    {
+        _profile = profile;
+        _serverDirectory = serverDirectory;
+        _worldRoot = profile.Edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(serverDirectory, "worlds")
+            : serverDirectory;
+        Text = "World manager · " + profile.Name;
+        Size = new Size(650, 470);
+        MinimumSize = new Size(550, 350);
+        StartPosition = FormStartPosition.CenterParent;
+        BackColor = Color.FromArgb(14, 17, 24);
+        ForeColor = Color.White;
+        Controls.Add(new Label { Text = "World folders detected in this server.", Location = new Point(18, 16), AutoSize = true, ForeColor = Color.Silver });
+        _worlds.SetBounds(18, 48, 598, 280);
+        _worlds.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        _worlds.BackColor = Color.FromArgb(23, 28, 39);
+        _worlds.ForeColor = Color.White;
+        _worlds.BorderStyle = BorderStyle.None;
+        Controls.Add(_worlds);
+        AddButton("Set active", 18, 342, 112, SetActive);
+        AddButton("Import ZIP", 140, 342, 112, ImportZip);
+        AddButton("Export ZIP", 262, 342, 112, ExportZip);
+        var refresh = new Button { Text = "Refresh", Location = new Point(384, 342), Size = new Size(112, 36) };
+        refresh.Click += (_, _) => RefreshWorlds();
+        Controls.Add(refresh);
+        var close = new Button { Text = "Close", Location = new Point(504, 342), Size = new Size(112, 36), DialogResult = DialogResult.Cancel };
+        Controls.Add(close);
+        _status.SetBounds(18, 395, 598, 28);
+        _status.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
+        _status.ForeColor = Color.Silver;
+        Controls.Add(_status);
+        RefreshWorlds();
+    }
+
+    private void AddButton(string text, int x, int y, int width, Action action)
+    {
+        var button = new Button { Text = text, Location = new Point(x, y), Size = new Size(width, 36), BackColor = Color.FromArgb(55, 62, 78), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        button.FlatAppearance.BorderSize = 0;
+        button.Click += (_, _) => action();
+        Controls.Add(button);
+    }
+
+    private void RefreshWorlds()
+    {
+        _worlds.Items.Clear();
+        if (Directory.Exists(_worldRoot))
+        {
+            foreach (var directory in Directory.EnumerateDirectories(_worldRoot).Where(path => File.Exists(Path.Combine(path, "level.dat"))).OrderBy(Path.GetFileName))
+                _worlds.Items.Add(new DirectoryInfo(directory));
+        }
+        var active = GetActiveWorldName();
+        foreach (var item in _worlds.Items.Cast<DirectoryInfo>())
+            if (item.Name.Equals(active, StringComparison.OrdinalIgnoreCase))
+                _worlds.SelectedItem = item;
+        _worlds.DisplayMember = "Name";
+        _status.Text = _worlds.Items.Count + " world folder(s) found. Active world: " + active;
+    }
+
+    private string GetActiveWorldName()
+    {
+        var properties = Path.Combine(_serverDirectory, "server.properties");
+        if (!File.Exists(properties))
+            return "world";
+        var line = File.ReadLines(properties).FirstOrDefault(value => value.StartsWith("level-name=", StringComparison.OrdinalIgnoreCase));
+        return line is null ? "world" : line[(line.IndexOf('=') + 1)..].Trim();
+    }
+
+    private void SetActive()
+    {
+        if (_worlds.SelectedItem is not DirectoryInfo world)
+            return;
+        try
+        {
+            var properties = Path.Combine(_serverDirectory, "server.properties");
+            var lines = File.Exists(properties) ? File.ReadAllLines(properties).ToList() : new List<string>();
+            var index = lines.FindIndex(line => line.StartsWith("level-name=", StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+                lines[index] = "level-name=" + world.Name;
+            else
+                lines.Add("level-name=" + world.Name);
+            File.WriteAllLines(properties, lines);
+            _status.Text = world.Name + " is now the active world. Start the server to load it.";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Could not change active world: " + ex.Message;
+        }
+    }
+
+    private void ImportZip()
+    {
+        using var picker = new OpenFileDialog { Filter = "World ZIP (*.zip)|*.zip", CheckFileExists = true };
+        if (picker.ShowDialog(this) != DialogResult.OK)
+            return;
+        var temporary = Path.Combine(Path.GetTempPath(), "misg-world-import-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(temporary);
+            var root = Path.GetFullPath(temporary) + Path.DirectorySeparatorChar;
+            using (var archive = ZipFile.OpenRead(picker.FileName))
+            {
+                if (archive.Entries.Count == 0)
+                    throw new InvalidDataException("The selected ZIP is empty.");
+                foreach (var entry in archive.Entries)
+                {
+                    var target = Path.GetFullPath(Path.Combine(temporary, entry.FullName));
+                    if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("The ZIP contains an unsafe file path.");
+                }
+                archive.ExtractToDirectory(temporary);
+            }
+            var levelFile = Directory.EnumerateFiles(temporary, "level.dat", SearchOption.AllDirectories).FirstOrDefault()
+                ?? throw new InvalidDataException("The ZIP does not contain a Minecraft world with level.dat.");
+            var worldDirectory = Path.GetDirectoryName(levelFile)!;
+            Directory.CreateDirectory(_worldRoot);
+            var name = string.Equals(Path.GetFullPath(worldDirectory), Path.GetFullPath(temporary), StringComparison.OrdinalIgnoreCase)
+                ? Path.GetFileNameWithoutExtension(picker.FileName)
+                : Path.GetFileName(worldDirectory);
+            if (string.IsNullOrWhiteSpace(name))
+                name = "Imported World";
+            var destination = Path.Combine(_worldRoot, name);
+            if (Directory.Exists(destination))
+                destination = Path.Combine(_worldRoot, name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            Directory.Move(worldDirectory, destination);
+            _status.Text = "Imported world: " + Path.GetFileName(destination) + ". Select it and choose Set active if required.";
+            RefreshWorlds();
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "World import failed: " + ex.Message;
+        }
+        finally
+        {
+            if (Directory.Exists(temporary))
+                Directory.Delete(temporary, true);
+        }
+    }
+
+    private void ExportZip()
+    {
+        if (_worlds.SelectedItem is not DirectoryInfo world)
+            return;
+        using var picker = new SaveFileDialog { FileName = world.Name + ".zip", Filter = "World ZIP (*.zip)|*.zip" };
+        if (picker.ShowDialog(this) != DialogResult.OK)
+            return;
+        try
+        {
+            if (File.Exists(picker.FileName))
+                File.Delete(picker.FileName);
+            ZipFile.CreateFromDirectory(world.FullName, picker.FileName, CompressionLevel.Fastest, false);
+            _status.Text = "Exported " + world.Name + " to " + picker.FileName;
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "World export failed: " + ex.Message;
+        }
+    }
+}

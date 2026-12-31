@@ -72,16 +72,17 @@ public sealed class SetupWizardForm : Form
         });
         Controls.Add(new Label
         {
-            Text = "MISG downloads supported server software and stores everything in your selected USB location.",
+            Text = "MISG downloads supported server software and stores everything in your selected folder or USB drive.",
             ForeColor = Color.FromArgb(165, 175, 195),
-            AutoSize = true,
+            AutoSize = false,
+            Size = new Size(720, 38),
             Location = new Point(103, 65)
         });
 
         var content = new Panel
         {
-            Location = new Point(28, 108),
-            Size = new Size(688, 400),
+            Location = new Point(28, 120),
+            Size = new Size(788, 440),
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
             BackColor = _panel
         };
@@ -129,7 +130,7 @@ public sealed class SetupWizardForm : Form
         _version.Items.Add("Loading official Minecraft versions...");
         _version.SelectedIndex = 0;
         content.Controls.Add(_version);
-        _versionSearchLabel.Text = "Find a version online or on this USB";
+        _versionSearchLabel.Text = "Find a version online or in your storage";
         _versionSearchLabel.AutoSize = true;
         _versionSearchLabel.Location = new Point(355, 178);
         _versionSearchLabel.ForeColor = Color.FromArgb(205, 215, 230);
@@ -182,18 +183,20 @@ public sealed class SetupWizardForm : Form
         _status.Text = "Loading the official Minecraft version list...";
         _status.ForeColor = Color.FromArgb(175, 185, 205);
         _status.AutoSize = true;
-        _status.Location = new Point(28, 526);
+        _status.Location = new Point(28, 575);
+        _status.AutoSize = false;
+        _status.Size = new Size(788, 24);
         _status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         Controls.Add(_status);
 
-        _progress.Location = new Point(28, 555);
-        _progress.Size = new Size(688, 12);
+        _progress.Location = new Point(28, 605);
+        _progress.Size = new Size(788, 12);
         _progress.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _progress.Style = ProgressBarStyle.Continuous;
         Controls.Add(_progress);
 
         _install.Text = "Download and install";
-        _install.Location = new Point(506, 580);
+        _install.Location = new Point(606, 638);
         _install.Size = new Size(210, 46);
         _install.Anchor = AnchorStyles.Right | AnchorStyles.Bottom;
         _install.BackColor = _accent;
@@ -204,7 +207,7 @@ public sealed class SetupWizardForm : Form
         _install.Click += async (_, _) => await InstallAsync();
         Controls.Add(_install);
 
-        var cancel = MakeButton("Cancel", 28, 580, 120, 46, Color.FromArgb(55, 62, 78));
+        var cancel = MakeButton("Cancel", 28, 638, 120, 46, Color.FromArgb(55, 62, 78));
         cancel.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
         cancel.DialogResult = DialogResult.Cancel;
         Controls.Add(cancel);
@@ -298,7 +301,7 @@ public sealed class SetupWizardForm : Form
         _softwareLabel.Visible = showJava;
         _versionLabel.Visible = showJava;
 
-        var choices = crossplay ? new[] { "Paper", "Fabric" } : new[] { "Vanilla", "Paper", "Fabric" };
+        var choices = crossplay ? new[] { "Paper", "Fabric" } : new[] { "Vanilla", "Paper", "Purpur", "Spigot", "Forge", "NeoForge", "Fabric" };
         var current = _javaSoftware.SelectedItem?.ToString();
         if (!_javaSoftware.Items.Cast<string>().SequenceEqual(choices))
         {
@@ -331,7 +334,7 @@ public sealed class SetupWizardForm : Form
             if (_version.Items.Count > 0)
             {
                 _version.Enabled = true;
-                _status.Text = $"Loaded {_releases.Count} official releases and checked USB installations.";
+                _status.Text = $"Loaded {_releases.Count} official releases and checked local installations.";
                 UpdateSuggestedName();
             }
             else
@@ -368,7 +371,7 @@ public sealed class SetupWizardForm : Form
         _version.BeginUpdate();
         _version.Items.Clear();
         foreach (var version in localMatches)
-            _version.Items.Add("USB · " + version);
+            _version.Items.Add("Local · " + version);
         foreach (var version in matches.Where(version => !localMatches.Contains(version, StringComparer.OrdinalIgnoreCase)))
             _version.Items.Add("Online · " + version);
         _version.EndUpdate();
@@ -379,8 +382,8 @@ public sealed class SetupWizardForm : Form
             _version.SelectedIndex = 0;
         _version.Enabled = _version.Items.Count > 0;
         _status.Text = _version.Items.Count == 0
-            ? "No matching versions found online or on this USB."
-            : $"Found {localMatches.Count} on USB and {matches.Count} online.";
+            ? "No matching versions found online or in this storage folder."
+            : $"Found {localMatches.Count} locally and {matches.Count} online.";
         UpdateSuggestedName();
     }
 
@@ -421,12 +424,6 @@ public sealed class SetupWizardForm : Form
             return;
         }
 
-        if (wantsBedrock && !File.Exists(_bedrockFile.Text))
-        {
-            MessageBox.Show(this, "Choose the official Bedrock server executable. Automatic Bedrock downloads are not available in this build yet.", "Bedrock server file required", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-
         if (!wantsBedrock && GetSelectedVersion() is null)
         {
             MessageBox.Show(this, "Select a Minecraft release from the official version list.", "Version required", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -436,18 +433,28 @@ public sealed class SetupWizardForm : Form
         _install.Enabled = false;
         _progress.Value = 0;
         string? downloadedFile = null;
+        string? downloadedBedrockDirectory = null;
+        string? downloadedBedrockVersion = null;
         try
         {
             var safeName = _name.Text.Trim();
             if (wantsBedrock)
             {
+                if (!File.Exists(_bedrockFile.Text))
+                {
+                    var bedrockDownloads = Path.Combine(PortablePaths.Root, "data", "downloads");
+                    var result = await BedrockServerDownloader.DownloadLatestAsync(bedrockDownloads, SetStatus);
+                    _bedrockFile.Text = result.ExecutablePath;
+                    downloadedBedrockDirectory = result.ExtractedDirectory;
+                    downloadedBedrockVersion = result.Version;
+                }
                 SetStatus("Copying Bedrock server files to the selected USB location...");
                 var bedrockProfile = new ServerProfile
                 {
                     Name = safeName,
                     Edition = "Bedrock",
                     ServerSoftware = "Official Bedrock Dedicated Server",
-                    MinecraftVersion = "Bedrock"
+                    MinecraftVersion = downloadedBedrockVersion ?? "Imported Bedrock"
                 };
                 _store.Create(bedrockProfile, _bedrockFile.Text);
                 _progress.Value = 100;
@@ -456,33 +463,18 @@ public sealed class SetupWizardForm : Form
             {
                 var version = GetSelectedVersion()!;
                 var software = _javaSoftware.SelectedItem?.ToString() ?? "Vanilla";
-                var localProfile = _store.Load().FirstOrDefault(item =>
+                var installerSoftware = software.Equals("Forge", StringComparison.OrdinalIgnoreCase) ||
+                                        software.Equals("NeoForge", StringComparison.OrdinalIgnoreCase) ||
+                                        software.Equals("Spigot", StringComparison.OrdinalIgnoreCase);
+                var localProfile = installerSoftware ? null : _store.Load().FirstOrDefault(item =>
                     item.Edition == "Java" &&
                     item.MinecraftVersion.Equals(version, StringComparison.OrdinalIgnoreCase) &&
                     item.ServerSoftware.Equals(software, StringComparison.OrdinalIgnoreCase));
                 var javaMajor = localProfile is not null
                     ? localProfile.JavaMajorVersion
                     : await MinecraftServerDownloader.GetRequiredJavaMajorAsync(version);
-                SetStatus($"Minecraft {version} requires Java {javaMajor}. Preparing the server files...");
+                SetStatus("Minecraft " + version + " requires Java " + javaMajor + ". Preparing the server files...");
                 _progress.Value = 10;
-
-                var downloadDirectory = Path.Combine(PortablePaths.Root, "data", "downloads");
-                Directory.CreateDirectory(downloadDirectory);
-                downloadedFile = Path.Combine(downloadDirectory, $"server-{Guid.NewGuid():N}.jar");
-                if (localProfile is not null)
-                {
-                    var localDirectory = _store.GetDirectory(localProfile);
-                    var localServerFile = Path.Combine(localDirectory, localProfile.Executable);
-                    if (!File.Exists(localServerFile))
-                        throw new FileNotFoundException("The selected USB server files could not be found.", localServerFile);
-                    File.Copy(localServerFile, downloadedFile, true);
-                    SetStatus($"Reusing Minecraft {version} files already stored on this USB.");
-                }
-                else
-                {
-                    await MinecraftServerDownloader.DownloadAsync(version, software, downloadedFile, SetStatus);
-                }
-                _progress.Value = 55;
 
                 var profile = new ServerProfile
                 {
@@ -494,18 +486,61 @@ public sealed class SetupWizardForm : Form
                     EulaAccepted = true,
                     BedrockCrossplayEnabled = choice == 2
                 };
-                SetStatus("Copying server files to your selected USB location...");
-                _store.Create(profile, downloadedFile);
-                _progress.Value = 70;
 
-                if (choice == 2)
+                var downloadDirectory = Path.Combine(PortablePaths.Root, "data", "downloads");
+                Directory.CreateDirectory(downloadDirectory);
+                if (installerSoftware)
                 {
-                    var serverDirectory = _store.GetDirectory(profile);
-                    await CrossplayInstaller.InstallAsync(serverDirectory, software, version, SetStatus);
-                    _progress.Value = 88;
+                    var stagingDirectory = Path.Combine(downloadDirectory, "server-install-" + Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(stagingDirectory);
+                    try
+                    {
+                        var javaExecutable = await JavaRuntimeManager.EnsureRuntimeAsync(javaMajor, SetStatus);
+                        var result = await JavaServerSoftwareInstaller.InstallAsync(software, version, javaExecutable, stagingDirectory, SetStatus);
+                        if (!string.IsNullOrWhiteSpace(result.ArgumentsFileRelativePath))
+                            _store.CreateFromDirectory(profile, stagingDirectory, result.ArgumentsFileRelativePath);
+                        else if (!string.IsNullOrWhiteSpace(result.JarPath) && File.Exists(result.JarPath))
+                            _store.Create(profile, result.JarPath);
+                        else
+                            throw new InvalidDataException(software + " installer did not produce a server launch file.");
+                    }
+                    finally
+                    {
+                        if (Directory.Exists(stagingDirectory))
+                            Directory.Delete(stagingDirectory, true);
+                    }
+                    _progress.Value = 92;
                 }
+                else
+                {
+                    downloadedFile = Path.Combine(downloadDirectory, "server-" + Guid.NewGuid().ToString("N") + ".jar");
+                    if (localProfile is not null)
+                    {
+                        var localDirectory = _store.GetDirectory(localProfile);
+                        var localServerFile = Path.Combine(localDirectory, localProfile.Executable);
+                        if (!File.Exists(localServerFile))
+                            throw new FileNotFoundException("The selected USB server files could not be found.", localServerFile);
+                        File.Copy(localServerFile, downloadedFile, true);
+                        SetStatus("Reusing Minecraft " + version + " files already stored on this USB.");
+                    }
+                    else
+                    {
+                        await MinecraftServerDownloader.DownloadAsync(version, software, downloadedFile, SetStatus);
+                    }
+                    _progress.Value = 55;
+                    SetStatus("Copying server files to your selected USB location...");
+                    _store.Create(profile, downloadedFile);
+                    _progress.Value = 70;
 
-                await JavaRuntimeManager.EnsureRuntimeAsync(javaMajor, SetStatus);
+                    if (choice == 2)
+                    {
+                        var serverDirectory = _store.GetDirectory(profile);
+                        await CrossplayInstaller.InstallAsync(serverDirectory, software, version, SetStatus);
+                        _progress.Value = 88;
+                    }
+
+                    await JavaRuntimeManager.EnsureRuntimeAsync(javaMajor, SetStatus);
+                }
                 _progress.Value = 100;
             }
 
@@ -528,6 +563,8 @@ public sealed class SetupWizardForm : Form
         {
             if (downloadedFile is not null && File.Exists(downloadedFile))
                 File.Delete(downloadedFile);
+            if (downloadedBedrockDirectory is not null && Directory.Exists(downloadedBedrockDirectory))
+                Directory.Delete(downloadedBedrockDirectory, true);
             _install.Enabled = true;
         }
     }

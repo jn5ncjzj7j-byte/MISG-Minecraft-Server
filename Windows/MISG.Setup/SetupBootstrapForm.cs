@@ -11,7 +11,7 @@ internal sealed class SetupBootstrapForm : Form
 {
     private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-USB";
     private const string PackageName = "MISG-Minecraft-USB-Windows-x64.zip";
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(10) };
+    private static readonly HttpClient Client = CreateHttpClient();
     private readonly TextBox _destination = new();
     private readonly CheckBox _shortcuts = new();
     private readonly Label _status = new();
@@ -19,7 +19,7 @@ internal sealed class SetupBootstrapForm : Form
 
     public SetupBootstrapForm()
     {
-        Text = "MISG USB Setup";
+        Text = "MISG Setup";
         ClientSize = new Size(620, 420);
         MinimumSize = new Size(560, 400);
         StartPosition = FormStartPosition.CenterScreen;
@@ -32,9 +32,9 @@ internal sealed class SetupBootstrapForm : Form
             Icon = new Icon(iconPath);
 
         Controls.Add(new Label { Text = "MISG USB Setup", Font = new Font("Segoe UI", 23, FontStyle.Bold), AutoSize = true, Location = new Point(28, 28) });
-        Controls.Add(new Label { Text = "Download and install MISG directly to your USB drive.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(30, 82) });
-        Controls.Add(new Label { Text = "Choose USB destination", AutoSize = true, Location = new Point(30, 132) });
-        Controls.Add(new Label { Text = "USB space: at least 2 GB free (small setup); 8 GB free or more is recommended. Large worlds, mods and backups need extra space.", ForeColor = Color.FromArgb(255, 205, 120), AutoSize = false, Location = new Point(30, 245), Size = new Size(560, 30) });
+        Controls.Add(new Label { Text = "Download and install MISG to a USB drive or any folder on this PC.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(30, 82) });
+        Controls.Add(new Label { Text = "Choose destination folder", AutoSize = true, Location = new Point(30, 132) });
+        Controls.Add(new Label { Text = "Storage space: at least 2 GB free for a small setup; 8 GB or more is recommended. Large worlds, mods and backups need extra space.", ForeColor = Color.FromArgb(255, 205, 120), AutoSize = false, Location = new Point(30, 245), Size = new Size(560, 30) });
 
         _destination.SetBounds(30, 160, 435, 36);
         _destination.ReadOnly = true;
@@ -86,7 +86,7 @@ internal sealed class SetupBootstrapForm : Form
 
     private void BrowseDestination()
     {
-        using var picker = new FolderBrowserDialog { Description = "Select the USB drive or destination folder", UseDescriptionForTitle = true, ShowNewFolderButton = true };
+        using var picker = new FolderBrowserDialog { Description = "Select a USB drive or any folder on this PC", UseDescriptionForTitle = true, ShowNewFolderButton = true };
         if (picker.ShowDialog(this) == DialogResult.OK)
             _destination.Text = picker.SelectedPath;
     }
@@ -95,7 +95,7 @@ internal sealed class SetupBootstrapForm : Form
     {
         if (string.IsNullOrWhiteSpace(_destination.Text))
         {
-            MessageBox.Show(this, "Please choose your USB destination first.", "MISG USB Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Please choose a destination folder first.", "MISG USB Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -110,7 +110,7 @@ internal sealed class SetupBootstrapForm : Form
 
             SetStatus("Connecting to the official MISG release...");
             using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessAsync(response, "GitHub release lookup");
             using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var assets = release.RootElement.GetProperty("assets").EnumerateArray().ToList();
             var package = assets.FirstOrDefault(item => item.GetProperty("name").GetString() == PackageName);
@@ -140,14 +140,14 @@ internal sealed class SetupBootstrapForm : Form
             if (!File.Exists(Path.Combine(extract, "MISG.Host.exe")))
                 throw new InvalidDataException("The package is missing MISG.Host.exe.");
 
-            SetStatus("Installing MISG and its files to the selected USB...");
+            SetStatus("Installing MISG and its files to the selected folder...");
             PortableSetupService.CopyUsbToUsb(extract, _destination.Text, _shortcuts.Checked);
             var installedExe = Path.Combine(_destination.Text, "MISG", "MISG.Host.exe");
             if (!File.Exists(installedExe))
                 throw new FileNotFoundException("MISG was not found after installation.");
 
             SetStatus("Installation completed successfully.");
-            if (MessageBox.Show(this, "MISG has been installed to your USB. Open MISG now?", "Installation complete", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            if (MessageBox.Show(this, "MISG has been installed to the selected folder. Open MISG now?", "Installation complete", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installedExe) { UseShellExecute = true });
         }
         catch (Exception ex)
@@ -169,6 +169,28 @@ internal sealed class SetupBootstrapForm : Form
         }
     }
 
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("MISG-Setup/1.0");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+        return client;
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, string operation)
+    {
+        if (response.IsSuccessStatusCode)
+            return;
+
+        var details = await response.Content.ReadAsStringAsync();
+        if (details.Length > 1200)
+            details = details[..1200];
+
+        throw new HttpRequestException(
+            $"{operation} failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}). {details}");
+    }
+
     private static string GetAssetUrl(JsonElement asset)
     {
         var value = asset.GetProperty("browser_download_url").GetString();
@@ -180,7 +202,7 @@ internal sealed class SetupBootstrapForm : Form
     private static async Task DownloadAsync(string url, string destination)
     {
         using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, "Release asset download");
         await using var source = await response.Content.ReadAsStreamAsync();
         await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         await source.CopyToAsync(target);
