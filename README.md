@@ -2,12 +2,12 @@
 
 > **Language:** [English](README.md) · [ภาษาไทย](README.th.md)
 
-A portable Windows application for hosting Minecraft Java Edition, Bedrock Edition, or both from a USB drive.
+A portable Windows application for hosting Minecraft Java Edition, Bedrock Edition, or both from a USB drive or any folder on your PC.
 
 <details>
 <summary>Current status</summary>
 
-The current Windows source includes the Host app, USB automation Agent, and single-file Setup app. The Setup app downloads the published package, checks its SHA-256 checksum, and installs it to a selected USB drive. USB copy, repair/update, and removable-drive-aware shortcuts are also implemented in the source.
+The current Windows source includes the Host app, USB automation Agent, and single-file Setup app. The Setup app downloads the published package, checks its SHA-256 checksum, and installs it to a selected USB drive or any writable local folder. MISG can also use an existing folder as its data location, so a USB drive is optional. Copy, repair/update, and shortcuts for local-folder and removable-drive installs are implemented in the source.
 
 Server features currently present in the source:
 
@@ -51,7 +51,7 @@ macOS is not currently planned. iOS and iPadOS are separate app platforms and ar
 <summary>Requirements</summary>
 
 <details>
-<summary>USB drive space</summary>
+<summary>Storage space (USB or local drive)</summary>
 
 | USB capacity | Recommendation |
 |---|---|
@@ -85,11 +85,11 @@ Use a USB 3.0 or faster drive. A portable SSD is preferable for large worlds and
 
 1. Download only `MISG.Setup.exe` from the latest GitHub Actions build artifact or versioned GitHub Release.
 2. Run `MISG.Setup.exe` on a Windows x64 PC.
-3. Choose the USB drive and press **Download and Install**.
+3. Choose a USB drive or a folder on your PC and press **Download and Install**.
 4. The setup downloads and verifies the application package automatically. It uses a temporary folder on the PC and removes it after installation.
 5. Open MISG from the USB or use the shortcut you selected.
 
-A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable USB folder.
+A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable folder or USB drive.
 
 </details>
 
