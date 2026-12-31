@@ -16,6 +16,7 @@ public sealed class AutomationSettingsForm : Form
 
     public AutomationSettingsForm(Func<bool> isServerRunning)
     {
+        ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
         _isServerRunning = isServerRunning;
         Text = "MISG Settings";
