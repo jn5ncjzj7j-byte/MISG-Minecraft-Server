@@ -6,7 +6,7 @@ namespace MISG.Host;
 
 public static class NetworkStatusService
 {
-    private static readonly Regex TunnelAddressPattern = new(@"(?<![A-Za-z0-9.-])((?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}):(\\d{2,5})(?!\\d)", RegexOptions.Compiled);
+    private static readonly Regex TunnelAddressPattern = new(@"(?<![A-Za-z0-9.-])((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}):(\d{2,5})(?!\d)", RegexOptions.Compiled);
 
     public static string? GetLocalAddress()
     {
@@ -32,6 +32,9 @@ public static class NetworkStatusService
     public static int? GetServerPort(string directory, string edition)
     {
         var defaultPort = edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase) ? 19132 : 25565;
+        if (string.IsNullOrWhiteSpace(directory))
+            return defaultPort;
+
         var path = Path.Combine(directory, "server.properties");
         if (!File.Exists(path))
             return defaultPort;
