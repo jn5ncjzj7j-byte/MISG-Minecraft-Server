@@ -1,5 +1,7 @@
 # MISG Minecraft Server USB
 
+ดู [CHANGELOG.md](CHANGELOG.md) สำหรับรายการเปลี่ยนแปลงและประวัติแต่ละเวอร์ชัน
+
 > **ภาษา / Language:** [English](README.md) · [ภาษาไทย](README.th.md)
 
 โปรแกรม Windows สำหรับเปิดเซิร์ฟเวอร์ Minecraft Java Edition, Bedrock Edition หรือทั้งสองแบบ โดยเลือกใช้ USB หรือโฟลเดอร์ใดก็ได้บนคอมพิวเตอร์
