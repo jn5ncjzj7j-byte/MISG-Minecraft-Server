@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
+using SixLabors.ImageSharp.Processing;
 
 namespace MISG.Host;
 
@@ -105,7 +106,7 @@ public sealed class ModrinthDownloaderForm : Form
         _previousPage.Text = "‹";
         _previousPage.Dock = DockStyle.Fill;
         _previousPage.Enabled = false;
-        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(); } };
+        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(false); } };
         searchRow.Controls.Add(_previousPage, 2, 0);
         _nextPage.Text = "›";
         _nextPage.Dock = DockStyle.Fill;
@@ -305,9 +306,13 @@ public sealed class ModrinthDownloaderForm : Form
                         throw new InvalidDataException("The project icon is larger than the allowed image size.");
                     await buffer.WriteAsync(chunk.AsMemory(0, read));
                 }
-                buffer.Position = 0;
-                using var source = Image.FromStream(buffer);
-                bitmap = new Bitmap(source, new Size(64, 64));
+                using var decoded = SixLabors.ImageSharp.Image.Load(buffer.ToArray());
+                decoded.Mutate(image => image.Resize(64, 64));
+                using var png = new MemoryStream();
+                decoded.SaveAsPng(png);
+                png.Position = 0;
+                using var source = System.Drawing.Image.FromStream(png);
+                bitmap = new Bitmap(source);
             }
             finally
             {
