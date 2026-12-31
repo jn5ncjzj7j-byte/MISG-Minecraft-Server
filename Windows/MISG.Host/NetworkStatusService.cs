@@ -121,11 +121,11 @@ public static class NetworkStatusService
 
         var lifecycle = response.GetProperty("data");
         if (!string.Equals(lifecycle.GetProperty("state").GetString(), "running", StringComparison.Ordinal))
-            return new PlayitTunnelStatus(false, null);
+            return new PlayitTunnelStatus(true, null);
 
         var agentState = lifecycle.GetProperty("data");
         if (!agentState.TryGetProperty("tunnels", out var tunnels) || tunnels.ValueKind != JsonValueKind.Array)
-            return new PlayitTunnelStatus(false, null);
+            return new PlayitTunnelStatus(true, null);
 
         var activeTunnels = tunnels.EnumerateArray()
             .Where(tunnel =>
@@ -141,8 +141,7 @@ public static class NetworkStatusService
         if (localPort is int expectedPort)
         {
             var matchingTunnel = activeTunnels.FirstOrDefault(tunnel => GetDestinationPort(tunnel.Destination) == expectedPort);
-            if (matchingTunnel is not null)
-                return new PlayitTunnelStatus(true, matchingTunnel.Address);
+            return new PlayitTunnelStatus(true, matchingTunnel?.Address);
         }
 
         return new PlayitTunnelStatus(true, activeTunnels.FirstOrDefault()?.Address);
