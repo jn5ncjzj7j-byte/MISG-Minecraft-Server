@@ -174,9 +174,10 @@ public sealed class ModrinthPackBrowserForm : Form
         try
         {
             var projectType = _datapack ? "datapack" : "resourcepack";
+            var typeFacet = _datapack ? "all_project_types:" + projectType : "project_type:" + projectType;
             var facets = JsonSerializer.Serialize(new[]
             {
-                new[] { "project_type:" + projectType },
+                new[] { typeFacet },
                 new[] { "versions:" + _profile.MinecraftVersion }
             });
             var url = "https://api.modrinth.com/v2/search?query=" + Uri.EscapeDataString(_search.Text.Trim()) +
@@ -344,6 +345,8 @@ public sealed class ModrinthPackBrowserForm : Form
         _progress.Value = 100;
         _status.Text = "Applied " + version.ProjectName + " using its Modrinth download URL and SHA-1. Restart the server for players to receive it.";
         MessageBox.Show(this, "Resource pack URL and SHA-1 were saved to server.properties. Players can download the pack directly from Modrinth.", "Resource pack applied", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        DialogResult = DialogResult.OK;
+        Close();
     }
 
     private static void SetProperty(List<string> lines, string key, string value)
