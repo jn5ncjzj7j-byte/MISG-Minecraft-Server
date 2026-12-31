@@ -141,7 +141,7 @@ public sealed class MainForm : Form
         var about = MakeButton("ⓘ  About MISG", Color.FromArgb(55, 62, 78), Color.White);
         about.Location = new Point(18, 294);
         about.Size = new Size(205, 36);
-        about.Click += (_, _) => MessageBox.Show(this, "MISG Minecraft Server Manager\\n\\nCreate and manage Minecraft Java, Bedrock, and crossplay servers. Choose any storage location, including a folder on this PC, an external drive, or a USB drive.\\n\\nWindows edition · Portable storage · Server management", "About MISG", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        about.Click += (_, _) => MessageBox.Show(this, "MISG Minecraft Server Manager\n\nCreate and manage Minecraft Java, Bedrock, and crossplay servers. Choose any storage location, including a folder on this PC, an external drive, or a USB drive.\n\nWindows edition · Portable storage · Server management", "About MISG", MessageBoxButtons.OK, MessageBoxIcon.Information);
         sidebar.Controls.Add(about);
         sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 338) });
 
