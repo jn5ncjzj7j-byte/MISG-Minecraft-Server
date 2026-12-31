@@ -21,7 +21,7 @@ public sealed class AutomationSettingsForm : Form
         _isServerRunning = isServerRunning;
         Text = "MISG Settings";
         Size = new Size(600, 640);
-        MinimumSize = new Size(560, 620);
+        MinimumSize = new Size(600, 640);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
