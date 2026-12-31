@@ -5,6 +5,21 @@ All notable changes to MISG are documented here.
 ## [Unreleased]
 
 ### Added
+- Added dashboard network details showing the selected server's local IPv4 address and configured Minecraft port.
+- Added Playit tunnel address detection from the official Playit service logs; the dashboard shows a waiting or disconnected state when no active tunnel address is available.
+
+### Fixed
+- Separated Device Usage metrics from the server status label so periodic metric updates no longer overwrite the running/offline status or cause the status text to flicker.
+- Refreshes local and Playit network information periodically without rebuilding dashboard controls.
+- Kept the Playit background service installation and startup flow in the same test build.
+
+
+### Fixed
+- Replaced the Playit standalone-only download with the official signed Windows MSI installer, verified by SHA-256, so MISG installs and checks the `playitd` background service before connecting.
+- Added Windows service detection and startup handling; the Playit tray app is opened after the background service is confirmed running.
+
+
+### Added
 - Automatic GitHub stable-release checks every 60 seconds with an Update now prompt.
 - Verified release-package download using the published SHA-256 checksum.
 - Automatic launch of MISG after Setup completes installation.
