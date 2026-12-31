@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 
 namespace MISG.Host;
 
@@ -245,7 +246,10 @@ public sealed class MainForm : Form
         _console.MouseUp += (_, _) =>
         {
             if (!_console.ReadOnly && _console.SelectionStart < _consoleInputStart)
-                _console.SelectionStart = _console.TextLength;
+            {
+                _console.SelectionStart = _consoleInputStart;
+                _console.SelectionLength = 0;
+            }
         };
         main.Controls.Add(_console, 0, 3);
 
@@ -1399,6 +1403,34 @@ public sealed class MainForm : Form
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ConsoleScrollInfo
+    {
+        public uint Size;
+        public uint Mask;
+        public int Minimum;
+        public int Maximum;
+        public uint Page;
+        public int Position;
+        public int TrackPosition;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetScrollInfo")]
+    private static extern bool GetConsoleScrollInfo(IntPtr handle, int bar, ref ConsoleScrollInfo info);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessage")]
+    private static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr wParam, IntPtr lParam);
+
+    private bool IsConsoleAtBottom()
+    {
+        if (!_console.IsHandleCreated)
+            return true;
+        var info = new ConsoleScrollInfo { Size = (uint)Marshal.SizeOf<ConsoleScrollInfo>(), Mask = 0x17 };
+        if (!GetConsoleScrollInfo(_console.Handle, 1, ref info))
+            return _console.SelectionStart >= Math.Max(0, _console.TextLength - 2);
+        return info.Position + (int)info.Page >= info.Maximum - 1;
+    }
+
     private void AppendConsole(string line)
     {
         if (IsDisposed)
@@ -1418,6 +1450,8 @@ public sealed class MainForm : Form
         catch
         {
         }
+        var followOutput = IsConsoleAtBottom();
+        var firstVisibleLine = SendMessage(_console.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero).ToInt32();
         var pending = "";
         if (!_console.ReadOnly && _consoleInputStart > 0 && _consoleInputStart <= _console.TextLength)
         {
@@ -1432,7 +1466,16 @@ public sealed class MainForm : Form
             _console.AppendText("> " + pending);
             _consoleInputStart = _console.TextLength - pending.Length;
         }
-        _console.SelectionStart = _console.TextLength;
-        _console.ScrollToCaret();
+        if (followOutput)
+        {
+            _console.SelectionStart = _console.TextLength;
+            _console.SelectionLength = 0;
+            _console.ScrollToCaret();
+        }
+        else
+        {
+            var currentFirstVisibleLine = SendMessage(_console.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero).ToInt32();
+            SendMessage(_console.Handle, 0x00B6, IntPtr.Zero, new IntPtr(firstVisibleLine - currentFirstVisibleLine));
+        }
     }
 }
