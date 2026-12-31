@@ -7,13 +7,13 @@ public static class PortableSetupService
     public static string InstallTo(string destination, bool createShortcuts)
     {
         if (string.IsNullOrWhiteSpace(destination))
-            throw new ArgumentException("Choose a USB destination.", nameof(destination));
+            throw new ArgumentException("Choose a destination folder.", nameof(destination));
 
         var source = Path.GetFullPath(AppContext.BaseDirectory);
         var target = Path.GetFullPath(Path.Combine(destination, "MISG"));
         if (target.StartsWith(source, StringComparison.OrdinalIgnoreCase) ||
             source.StartsWith(target, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Choose a different USB folder. The source and destination cannot overlap.");
+            throw new InvalidOperationException("Choose a different destination folder. The source and destination cannot overlap.");
 
         Directory.CreateDirectory(target);
         CopyDirectory(source, target);
@@ -134,7 +134,7 @@ public static class PortableSetupService
             shortcut.TargetPath = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
             shortcut.Arguments = "/c \"" + launcherPath + "\"";
             shortcut.WorkingDirectory = workingDirectory;
-            shortcut.Description = "Launch MISG from its USB drive";
+            shortcut.Description = "Launch MISG from its selected storage folder";
             shortcut.Save();
         }
         finally
