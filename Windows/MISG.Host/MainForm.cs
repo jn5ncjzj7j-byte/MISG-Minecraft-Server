@@ -24,7 +24,10 @@ public sealed class MainForm : Form
     private bool _scheduledRestartInProgress;
     private bool _scheduledBackupInProgress;
     private DateTime _lastNetworkRefresh = DateTime.MinValue;
-    private bool _networkRefreshInProgress;
+    private int _networkRefreshGeneration;
+    private readonly object _serverConsoleLock = new();
+    private readonly Dictionary<string, List<string>> _serverConsoleHistory = new();
+    private string? _activeConsoleProfileId;
     private string? _scheduledBackupProfileId;
     private readonly Button _modsButton = new();
     private readonly Button _settingsButton = new();
@@ -784,13 +787,29 @@ public sealed class MainForm : Form
         _start.Enabled = profile is not null && !_serverActionInProgress;
         _restart.Enabled = running && !_serverActionInProgress;
         _status.Text = running ? "●  RUNNING" : "●  OFFLINE";
-        _deviceUsage.Text = running && _runners.TryGetValue(profile!.Id, out var activeRunner) ? activeRunner.GetMetricsSummary() : "Device Usage · —";
+        _deviceUsage.Text = running && _runners.TryGetValue(profile!.Id, out var activeRunner) ? activeRunner.GetMetricsSummary() : "RAM Usage —";
         _status.ForeColor = running ? Color.FromArgb(80, 210, 145) : Color.FromArgb(155, 165, 185);
         _eula.Visible = false;
         _eula.Checked = profile?.EulaAccepted == true;
+        if (_activeConsoleProfileId != profile?.Id)
+        {
+            _activeConsoleProfileId = profile?.Id;
+            _console.ReadOnly = true;
+            _console.Clear();
+            _consoleInputStart = 0;
+            if (profile is not null)
+            {
+                List<string> history;
+                lock (_serverConsoleLock)
+                    history = _serverConsoleHistory.TryGetValue(profile.Id, out var entries) ? entries.ToList() : new List<string>();
+                if (history.Count > 0)
+                    _console.AppendText(string.Join(Environment.NewLine, history) + Environment.NewLine);
+            }
+        }
         _console.ReadOnly = !running;
         if (running && _consoleInputStart == 0)
             AppendConsolePrompt();
+        UpdateNetworkInformationAsync(profile);
     }
 
     private async void StartServer()
@@ -925,7 +944,7 @@ public sealed class MainForm : Form
         runner.Output += line =>
         {
             PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);
-            AppendConsole(profile.Name + ": " + line);
+            AppendServerConsole(profile, line);
         };
         runner.StateChanged += running => BeginInvoke(new Action(() =>
         {
@@ -1189,12 +1208,11 @@ public sealed class MainForm : Form
 
         if (_profiles.SelectedItem is not ServerProfile profile || !_runners.TryGetValue(profile.Id, out var runner) || !runner.IsRunning)
         {
-            _deviceUsage.Text = "Device Usage  ·  —";
+            _deviceUsage.Text = "RAM Usage —";
             return;
         }
 
-        runner.RequestMetrics();
-        _deviceUsage.Text = "Device Usage  ·  " + runner.GetMetricsSummary();
+        _deviceUsage.Text = runner.GetMetricsSummary();
     }
 
     private int? GetSelectedPlayitPort()
@@ -1207,14 +1225,12 @@ public sealed class MainForm : Form
 
     private async Task UpdateNetworkInformationAsync(ServerProfile? profile)
     {
-        if (_networkRefreshInProgress)
-            return;
-
-        _networkRefreshInProgress = true;
+        var requestId = ++_networkRefreshGeneration;
         var profileId = profile?.Id;
+        _localIp.Text = profile is null ? "Local IP: —" : "Local IP: Checking...";
+        _playitIp.Text = profile is null ? "Playit IP: —" : "Playit IP: Checking...";
         try
         {
-            _playitIp.Text = "Playit IP: Checking...";
             var directory = profile is null ? "" : _store.GetDirectory(profile);
             var network = await Task.Run(() =>
             {
@@ -1227,7 +1243,7 @@ public sealed class MainForm : Form
                 return (Port: port, LocalAddress: localAddress, ServiceRunning: serviceRunning, TunnelStatus: tunnelStatus);
             });
 
-            if (IsDisposed || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
+            if (IsDisposed || requestId != _networkRefreshGeneration || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
                 return;
 
             _localIp.Text = network.LocalAddress is null
@@ -1239,12 +1255,11 @@ public sealed class MainForm : Form
         }
         catch
         {
-            if (!IsDisposed && (_profiles.SelectedItem as ServerProfile)?.Id == profileId)
+            if (!IsDisposed && requestId == _networkRefreshGeneration && (_profiles.SelectedItem as ServerProfile)?.Id == profileId)
+            {
+                _localIp.Text = "Local IP: unavailable";
                 _playitIp.Text = "Playit IP: Status unavailable";
-        }
-        finally
-        {
-            _networkRefreshInProgress = false;
+            }
         }
     }
 
@@ -1430,6 +1445,33 @@ public sealed class MainForm : Form
         if (!GetConsoleScrollInfo(_console.Handle, 1, ref info))
             return _console.SelectionStart >= Math.Max(0, _console.TextLength - 2);
         return info.Position + (int)info.Page >= info.Maximum - 1;
+    }
+
+    private void AppendServerConsole(ServerProfile profile, string line)
+    {
+        if (IsDisposed)
+            return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => AppendServerConsole(profile, line)));
+            return;
+        }
+
+        var entry = "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + profile.Name + ": " + line;
+        lock (_serverConsoleLock)
+        {
+            if (!_serverConsoleHistory.TryGetValue(profile.Id, out var history))
+            {
+                history = new List<string>();
+                _serverConsoleHistory[profile.Id] = history;
+            }
+            history.Add(entry);
+            if (history.Count > 3000)
+                history.RemoveRange(0, history.Count - 3000);
+        }
+
+        if (_activeConsoleProfileId == profile.Id)
+            AppendConsole(profile.Name + ": " + line);
     }
 
     private void AppendConsole(string line)
