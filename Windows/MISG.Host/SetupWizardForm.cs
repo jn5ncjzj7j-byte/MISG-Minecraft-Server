@@ -31,6 +31,7 @@ public sealed class SetupWizardForm : Form
 
     public SetupWizardForm(ProfileStore store)
     {
+        ResponsiveLayout.Enable(this);
         _store = store;
         Text = "MISG Minecraft Server Setup";
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico");
