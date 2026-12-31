@@ -11,6 +11,7 @@ public sealed class PlayerHistoryForm : Form
 
     public PlayerHistoryForm(ServerProfile profile, string root)
     {
+        ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
         _profile = profile;
         _root = root;
