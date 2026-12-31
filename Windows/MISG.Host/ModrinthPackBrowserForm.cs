@@ -107,12 +107,12 @@ public sealed class ModrinthPackBrowserForm : Form
         _previousPage.Text = "‹";
         _previousPage.Dock = DockStyle.Fill;
         _previousPage.Enabled = false;
-        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(false); } };
+        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(); } };
         searchRow.Controls.Add(_previousPage, 2, 0);
         _nextPage.Text = "›";
         _nextPage.Dock = DockStyle.Fill;
         _nextPage.Enabled = false;
-        _nextPage.Click += async (_, _) => { _page++; await SearchAsync(); };
+        _nextPage.Click += async (_, _) => { _page++; await SearchAsync(false); };
         searchRow.Controls.Add(_nextPage, 3, 0);
         root.Controls.Add(searchRow, 0, 1);
 
