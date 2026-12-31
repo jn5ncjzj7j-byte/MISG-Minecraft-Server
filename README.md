@@ -1,5 +1,7 @@
 # MISG Minecraft Server USB
 
+See [CHANGELOG.md](CHANGELOG.md) for release changes and version history.
+
 > **Language:** [English](README.md) · [ภาษาไทย](README.th.md)
 
 A portable Windows application for hosting Minecraft Java Edition, Bedrock Edition, or both from a USB drive or any folder on your PC.
