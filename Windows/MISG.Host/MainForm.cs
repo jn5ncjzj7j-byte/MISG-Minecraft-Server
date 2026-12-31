@@ -401,7 +401,7 @@ public sealed class MainForm : Form
         }
     }
 
-    private void SetAutomaticServer()
+    private async void SetAutomaticServer()
     {
         if (_profiles.SelectedItem is not ServerProfile profile)
             return;
@@ -409,9 +409,13 @@ public sealed class MainForm : Form
         settings.AutomaticServerId = profile.Id;
         AutomationSettings.Save(PortablePaths.Root, settings);
         _autoStartAttempted = false;
-        UpdateSelection();
-        AppendConsole("Automatic server set to " + profile.Name + ".");
-        MessageBox.Show(this, profile.Name + " is now the only automatic server. Selecting another version will replace this one.", "Automatic server selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        AppendConsole("Automatic server set to " + profile.Name + ". Starting it now.");
+        if (IsRunning(profile))
+        {
+            AppendConsole(profile.Name + " is already running.");
+            return;
+        }
+        await StartServerAsync(profile);
     }
 
     private async void CheckAutomaticServer()
