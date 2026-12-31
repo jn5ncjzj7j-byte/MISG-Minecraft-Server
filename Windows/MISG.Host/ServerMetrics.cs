@@ -23,19 +23,32 @@ public sealed class ServerMetrics
 
     public string GetSummary(Process process, DateTime startedAt)
     {
-        if (process.HasExited)
+        try
+        {
+            if (process.HasExited)
+                return "Offline";
+            process.Refresh();
+            var workingSetMb = process.WorkingSet64 / 1024d / 1024d;
+            var privateMb = process.PrivateMemorySize64 / 1024d / 1024d;
+            var now = DateTime.UtcNow;
+            var cpuNow = process.TotalProcessorTime;
+            var elapsed = Math.Max(1, (now - _lastSample).TotalMilliseconds);
+            var cpuDelta = Math.Max(0, (cpuNow - _lastCpu).TotalMilliseconds);
+            var cpuPercent = Math.Clamp(cpuDelta / elapsed / Environment.ProcessorCount * 100d, 0, 100);
+            _lastCpu = cpuNow;
+            _lastSample = now;
+            var uptime = DateTime.Now - startedAt;
+            var players = _playersOnline.HasValue ? _playersOnline.Value.ToString(CultureInfo.InvariantCulture) : "—";
+            var tps = _tps.HasValue ? _tps.Value.ToString("F1", CultureInfo.InvariantCulture) : "—";
+            return "Java RAM " + privateMb.ToString("F0") + " MB committed · " + workingSetMb.ToString("F0") + " MB resident · CPU " + cpuPercent.ToString("F1") + "% · Players " + players + " · TPS " + tps + " · Uptime " + uptime.ToString(@"d\.hh\:mm\:ss");
+        }
+        catch (InvalidOperationException)
+        {
             return "Offline";
-        var memoryMb = process.WorkingSet64 / 1024d / 1024d;
-        var now = DateTime.UtcNow;
-        var cpuNow = process.TotalProcessorTime;
-        var elapsed = Math.Max(1, (now - _lastSample).TotalMilliseconds);
-        var cpuDelta = Math.Max(0, (cpuNow - _lastCpu).TotalMilliseconds);
-        var cpuPercent = Math.Clamp(cpuDelta / elapsed / Environment.ProcessorCount * 100d, 0, 100);
-        _lastCpu = cpuNow;
-        _lastSample = now;
-        var uptime = DateTime.Now - startedAt;
-        var players = _playersOnline.HasValue ? _playersOnline.Value.ToString(CultureInfo.InvariantCulture) : "—";
-        var tps = _tps.HasValue ? _tps.Value.ToString("F1", CultureInfo.InvariantCulture) : "—";
-        return "RAM " + memoryMb.ToString("F0") + " MB · CPU " + cpuPercent.ToString("F1") + "% · Players " + players + " · TPS " + tps + " · Uptime " + uptime.ToString(@"d\.hh\:mm\:ss");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return "Java metrics unavailable";
+        }
     }
 }

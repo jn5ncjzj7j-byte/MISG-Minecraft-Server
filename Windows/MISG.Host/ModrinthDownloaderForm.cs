@@ -19,6 +19,9 @@ public sealed class ModrinthDownloaderForm : Form
     private readonly bool _plugins;
     private string Loader => _plugins ? "paper" : _profile.ServerSoftware.ToLowerInvariant();
     private readonly Dictionary<string, Bitmap> _icons = new();
+    private readonly HashSet<string> _iconLoads = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _iconFailures = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _iconLoadLimiter = new(4);
     private readonly Color _surface = Color.FromArgb(24, 30, 42);
     private readonly Color _muted = Color.FromArgb(155, 166, 188);
 
@@ -59,7 +62,7 @@ public sealed class ModrinthDownloaderForm : Form
 
         var header = new Panel { Dock = DockStyle.Fill, BackColor = BackColor };
         header.Controls.Add(new Label { Text = _plugins ? "Plugin Browser" : "Mod Browser", Font = new Font("Segoe UI", 23, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(0, 2) });
-        header.Controls.Add(new Label { Text = $"Discover projects for Minecraft {_profile.MinecraftVersion} · {(_plugins ? "Paper-compatible" : Loader)} · Powered by Modrinth", Font = new Font("Segoe UI", 10), ForeColor = _muted, AutoSize = true, Location = new Point(2, 43) });
+        header.Controls.Add(new Label { Text = $"Discover projects for Minecraft {_profile.MinecraftVersion} · {(_plugins ? "Paper-compatible" : Loader)} · Ctrl/Shift-click to select multiple", Font = new Font("Segoe UI", 10), ForeColor = _muted, AutoSize = true, Location = new Point(2, 43) });
         _updatesButton.Text = "Check installed updates";
         _updatesButton.Location = new Point(820, 14);
         _updatesButton.Size = new Size(250, 38);
@@ -102,10 +105,26 @@ public sealed class ModrinthDownloaderForm : Form
         _results.BorderStyle = BorderStyle.None;
         _results.Font = new Font("Segoe UI", 10);
         _results.DrawMode = DrawMode.OwnerDrawFixed;
+        _results.SelectionMode = SelectionMode.MultiExtended;
         _results.ItemHeight = 94;
         _results.IntegralHeight = false;
         _results.DrawItem += DrawProjectItem;
-        _results.SelectedIndexChanged += async (_, _) => await LoadVersionsAsync();
+        _results.SelectedIndexChanged += async (_, _) =>
+        {
+            if (_results.SelectedItems.Count > 1)
+            {
+                _versions.Items.Clear();
+                _versions.Enabled = false;
+                _install.Text = _plugins ? "Install selected plugins" : "Install selected mods";
+                _install.Enabled = true;
+                _status.Text = _results.SelectedItems.Count + " projects selected. The latest compatible versions will be installed.";
+                return;
+            }
+
+            _versions.Enabled = true;
+            _install.Text = _plugins ? "Install plugin" : "Install mod";
+            await LoadVersionsAsync();
+        };
         resultsPanel.Controls.Add(_results);
         root.Controls.Add(resultsPanel, 0, 2);
 
@@ -156,6 +175,7 @@ public sealed class ModrinthDownloaderForm : Form
             e.Graphics.DrawImage(icon, iconRect);
         else
         {
+            RequestProjectIcon(project);
             using var initialBrush = new SolidBrush(Color.White);
             using var initialFont = new Font("Segoe UI", 22, FontStyle.Bold);
             var initial = string.IsNullOrWhiteSpace(project.Title) ? "?" : project.Title[..1].ToUpperInvariant();
@@ -210,7 +230,6 @@ public sealed class ModrinthDownloaderForm : Form
             _status.Text = _results.Items.Count == 0
                 ? "No compatible results. Try another search or check the loader and game version."
                 : $"Found {_results.Items.Count} compatible projects.";
-            _ = LoadProjectIconsAsync(_results.Items.Cast<ModrinthProject>().ToList());
         }
         catch (Exception ex)
         {
@@ -222,43 +241,67 @@ public sealed class ModrinthDownloaderForm : Form
         }
     }
 
-    private async Task LoadProjectIconsAsync(IReadOnlyList<ModrinthProject> projects)
+    private void RequestProjectIcon(ModrinthProject project)
     {
-        using var limiter = new SemaphoreSlim(6);
-        var downloads = projects.Select(async project =>
+        if (string.IsNullOrWhiteSpace(project.IconUrl) ||
+            !Uri.TryCreate(project.IconUrl, UriKind.Absolute, out var iconUri) ||
+            iconUri.Scheme != Uri.UriSchemeHttps ||
+            _icons.ContainsKey(project.Id) ||
+            _iconFailures.Contains(project.Id) ||
+            !_iconLoads.Add(project.Id))
+            return;
+
+        _ = LoadProjectIconAsync(project);
+    }
+
+    private async Task LoadProjectIconAsync(ModrinthProject project)
+    {
+        Bitmap? bitmap = null;
+        try
         {
-            if (string.IsNullOrWhiteSpace(project.IconUrl) || _icons.ContainsKey(project.Id))
-                return (project.Id, Bitmap: (Bitmap?)null);
-            await limiter.WaitAsync();
+            await _iconLoadLimiter.WaitAsync();
             try
             {
-                var bytes = await Client.GetByteArrayAsync(project.IconUrl);
-                using var stream = new MemoryStream(bytes);
-                using var source = Image.FromStream(stream);
-                return (project.Id, Bitmap: new Bitmap(source, new Size(64, 64)));
-            }
-            catch
-            {
-                return (project.Id, Bitmap: (Bitmap?)null);
+                using var response = await Client.GetAsync(project.IconUrl, HttpCompletionOption.ResponseHeadersRead);
+                response.EnsureSuccessStatusCode();
+                if (response.Content.Headers.ContentLength is long length && length > 2 * 1024 * 1024)
+                    throw new InvalidDataException("The project icon is larger than the allowed image size.");
+
+                await using var stream = await response.Content.ReadAsStreamAsync();
+                using var buffer = new MemoryStream();
+                var chunk = new byte[81920];
+                int read;
+                while ((read = await stream.ReadAsync(chunk)) > 0)
+                {
+                    if (buffer.Length + read > 2 * 1024 * 1024)
+                        throw new InvalidDataException("The project icon is larger than the allowed image size.");
+                    await buffer.WriteAsync(chunk.AsMemory(0, read));
+                }
+                buffer.Position = 0;
+                using var source = Image.FromStream(buffer);
+                bitmap = new Bitmap(source, new Size(64, 64));
             }
             finally
             {
-                limiter.Release();
+                _iconLoadLimiter.Release();
             }
-        }).ToArray();
-        for (var index = 0; index < downloads.Length; index++)
+
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            _icons[project.Id] = bitmap;
+            bitmap = null;
+            _results.Invalidate();
+        }
+        catch
         {
-            var result = await downloads[index];
-            if (IsDisposed)
-            {
-                result.Bitmap?.Dispose();
-                continue;
-            }
-            if (result.Bitmap is not null)
-            {
-                _icons[result.Id] = result.Bitmap;
-                _results.Invalidate();
-            }
+        }
+        finally
+        {
+            bitmap?.Dispose();
+            if (!IsDisposed && bitmap is null && !_icons.ContainsKey(project.Id))
+                _iconFailures.Add(project.Id);
+            _iconLoads.Remove(project.Id);
         }
     }
 
@@ -277,6 +320,8 @@ public sealed class ModrinthDownloaderForm : Form
             using var response = await Client.GetAsync(url);
             response.EnsureSuccessStatusCode();
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (_results.SelectedItems.Count != 1 || !ReferenceEquals(_results.SelectedItem, project))
+                return;
             foreach (var version in document.RootElement.EnumerateArray())
             {
                 var files = version.GetProperty("files");
@@ -286,14 +331,8 @@ public sealed class ModrinthDownloaderForm : Form
                     file = files.EnumerateArray().FirstOrDefault();
                 if (file.ValueKind == JsonValueKind.Undefined)
                     continue;
-                var item = new ModrinthFile(
-                    version.GetProperty("name").GetString() ?? version.GetProperty("version_number").GetString() ?? "Latest",
-                    file.GetProperty("filename").GetString() ?? "download.jar",
-                    file.GetProperty("url").GetString() ?? "",
-                    version.GetProperty("id").GetString() ?? "",
-                    version.GetProperty("version_number").GetString() ?? "");
-                if (Uri.TryCreate(item.Url, UriKind.Absolute, out var fileUri) &&
-                    (fileUri.Scheme == Uri.UriSchemeHttps))
+                var item = ParseModrinthFile(version, project.Id, project.Title);
+                if (item is not null)
                     _versions.Items.Add(item);
             }
             if (_versions.Items.Count > 0)
@@ -315,63 +354,364 @@ public sealed class ModrinthDownloaderForm : Form
 
     private async Task InstallSelectedAsync()
     {
-        if (_results.SelectedItem is not ModrinthProject project || _versions.SelectedItem is not ModrinthFile file)
+        var selectedProjects = _results.SelectedItems.Cast<ModrinthProject>().ToList();
+        if (selectedProjects.Count == 0)
             return;
-        var folderName = _plugins ? "plugins" : "mods";
-        var destinationDirectory = Path.Combine(_serverDirectory, folderName);
-        Directory.CreateDirectory(destinationDirectory);
-        var safeFileName = Path.GetFileName(file.FileName);
-        if (string.IsNullOrWhiteSpace(safeFileName))
-            safeFileName = project.Id + ".jar";
-        var destination = Path.Combine(destinationDirectory, safeFileName);
-        if (File.Exists(destination))
-        {
-            var answer = MessageBox.Show(this, $"'{safeFileName}' already exists. Replace it?", "File already exists", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer != DialogResult.Yes)
-                return;
-        }
 
         _install.Enabled = false;
+        _searchButton.Enabled = false;
+        _updatesButton.Enabled = false;
         _progress.Value = 0;
-        var temporary = destination + ".download";
+        var stagingDirectory = Path.Combine(Path.GetTempPath(), "MISG-Modrinth-" + Guid.NewGuid().ToString("N"));
         try
         {
-            _status.Text = "Downloading " + project.Title + "...";
-            using var response = await Client.GetAsync(file.Url, HttpCompletionOption.ResponseHeadersRead);
-            response.EnsureSuccessStatusCode();
-            await using (var input = await response.Content.ReadAsStreamAsync())
-            await using (var output = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+            var roots = new List<ModrinthFile>();
+            foreach (var project in selectedProjects)
             {
-                var buffer = new byte[81920];
-                int read;
-                long total = 0;
-                while ((read = await input.ReadAsync(buffer)) > 0)
-                {
-                    await output.WriteAsync(buffer.AsMemory(0, read));
-                    total += read;
-                    if (response.Content.Headers.ContentLength is long length && length > 0)
-                        _progress.Value = (int)Math.Clamp(total * 100 / length, 0, 100);
-                }
-                if (total < 4)
-                    throw new InvalidDataException("The downloaded file is empty or incomplete.");
+                _status.Text = "Checking compatible versions for " + project.Title + "...";
+                ModrinthFile? file;
+                if (selectedProjects.Count == 1 && _versions.SelectedItem is ModrinthFile selectedFile)
+                    file = selectedFile;
+                else
+                    file = await GetLatestFileAsync(project.Id, project.Title);
+
+                if (file is null)
+                    throw new InvalidDataException("No compatible downloadable version was found for " + project.Title + ".");
+                roots.Add(file);
             }
-            File.Move(temporary, destination, true);
-            SaveInstalledAddon(new InstalledAddon(project.Id, project.Title, file.VersionId, file.VersionNumber, safeFileName, Loader));
+
+            var resolution = await BuildInstallPlanAsync(roots);
+            if (resolution.Conflicts.Count > 0)
+            {
+                var details = string.Join(Environment.NewLine, resolution.Conflicts.Distinct());
+                _status.Text = "Installation stopped because dependency conflicts were found.";
+                MessageBox.Show(this, details, "Mod dependency conflict", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (resolution.Files.Count == 0)
+            {
+                _progress.Value = 100;
+                _status.Text = "All selected mods and required dependencies are already installed.";
+                MessageBox.Show(this, _status.Text, "Nothing to install", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var folderName = _plugins ? "plugins" : "mods";
+            var destinationDirectory = Path.Combine(_serverDirectory, folderName);
+            Directory.CreateDirectory(destinationDirectory);
+
+            var duplicateNames = resolution.Files
+                .GroupBy(item => Path.GetFileName(item.FileName), StringComparer.OrdinalIgnoreCase)
+                .Where(group => group.Count() > 1)
+                .Select(group => group.Key)
+                .ToList();
+            if (duplicateNames.Count > 0)
+                throw new InvalidDataException("Different projects resolve to the same file name: " + string.Join(", ", duplicateNames));
+
+            var overwriteFiles = resolution.Files
+                .Select(item => Path.GetFileName(item.FileName))
+                .Where(name => File.Exists(Path.Combine(destinationDirectory, name)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (overwriteFiles.Count > 0)
+            {
+                var answer = MessageBox.Show(
+                    this,
+                    "These files already exist and will be replaced:" + Environment.NewLine + string.Join(Environment.NewLine, overwriteFiles) + Environment.NewLine + Environment.NewLine + "Continue?",
+                    "Replace existing add-ons",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                if (answer != DialogResult.Yes)
+                    return;
+            }
+
+            Directory.CreateDirectory(stagingDirectory);
+            for (var index = 0; index < resolution.Files.Count; index++)
+            {
+                var item = resolution.Files[index];
+                var safeFileName = Path.GetFileName(item.FileName);
+                if (string.IsNullOrWhiteSpace(safeFileName))
+                    throw new InvalidDataException("Modrinth returned an invalid file name for " + item.Name + ".");
+
+                _status.Text = "Downloading " + item.Name + " (" + (index + 1) + "/" + resolution.Files.Count + ")...";
+                using var response = await Client.GetAsync(item.Url, HttpCompletionOption.ResponseHeadersRead);
+                response.EnsureSuccessStatusCode();
+                var stagedPath = Path.Combine(stagingDirectory, index.ToString("D4") + "-" + safeFileName);
+                await using (var input = await response.Content.ReadAsStreamAsync())
+                await using (var output = new FileStream(stagedPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    var buffer = new byte[81920];
+                    int read;
+                    long total = 0;
+                    while ((read = await input.ReadAsync(buffer)) > 0)
+                    {
+                        await output.WriteAsync(buffer.AsMemory(0, read));
+                        total += read;
+                        if (response.Content.Headers.ContentLength is long length && length > 0)
+                        {
+                            var fileProgress = (int)Math.Clamp(total * 100 / length, 0, 100);
+                            _progress.Value = Math.Clamp((index * 100 + fileProgress) / resolution.Files.Count, 0, 100);
+                        }
+                    }
+                    if (total < 4)
+                        throw new InvalidDataException("The downloaded file is empty or incomplete: " + item.Name);
+                }
+            }
+
+            var previouslyInstalled = LoadInstalledAddons();
+            for (var index = 0; index < resolution.Files.Count; index++)
+            {
+                var item = resolution.Files[index];
+                var safeFileName = Path.GetFileName(item.FileName);
+                var stagedPath = Path.Combine(stagingDirectory, index.ToString("D4") + "-" + safeFileName);
+                var destination = Path.Combine(destinationDirectory, safeFileName);
+                File.Move(stagedPath, destination, true);
+
+                var previous = previouslyInstalled.FirstOrDefault(entry =>
+                    entry.ProjectId.Equals(item.ProjectId, StringComparison.OrdinalIgnoreCase));
+                if (previous is not null && !previous.FileName.Equals(safeFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var previousPath = Path.Combine(destinationDirectory, Path.GetFileName(previous.FileName));
+                    if (File.Exists(previousPath))
+                        File.Delete(previousPath);
+                }
+
+                SaveInstalledAddon(new InstalledAddon(item.ProjectId, item.Name, item.VersionId, item.VersionNumber, safeFileName, Loader));
+            }
+
             _progress.Value = 100;
-            _status.Text = $"Installed {safeFileName} into {folderName}. Restart the server to load it.";
-            MessageBox.Show(this, $"{project.Title} was installed. Restart the server to load it.", "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _status.Text = "Installed " + resolution.Files.Count + " add-on(s), including required dependencies. Restart the server to load them.";
+            MessageBox.Show(this, _status.Text, "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            _status.Text = "Download failed: " + ex.Message;
-            MessageBox.Show(this, ex.Message, "Modrinth download failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _status.Text = "Installation failed: " + ex.Message;
+            MessageBox.Show(this, ex.Message, "Modrinth installation failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
-            if (File.Exists(temporary))
-                File.Delete(temporary);
-            _install.Enabled = _versions.Items.Count > 0;
+            try
+            {
+                if (Directory.Exists(stagingDirectory))
+                    Directory.Delete(stagingDirectory, true);
+            }
+            catch
+            {
+            }
+            _searchButton.Enabled = true;
+            _updatesButton.Enabled = true;
+            _install.Enabled = _results.SelectedItems.Count > 1 || _versions.Items.Count > 0;
         }
+    }
+
+    private async Task<ModrinthFile?> GetLatestFileAsync(string projectId, string projectName)
+    {
+        var url = "https://api.modrinth.com/v2/project/" + Uri.EscapeDataString(projectId) +
+                  "/version?game_versions=" + Uri.EscapeDataString(JsonSerializer.Serialize(new[] { _profile.MinecraftVersion })) +
+                  "&loaders=" + Uri.EscapeDataString(JsonSerializer.Serialize(new[] { Loader }));
+        using var response = await Client.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        foreach (var version in document.RootElement.EnumerateArray())
+        {
+            var file = ParseModrinthFile(version, projectId, projectName);
+            if (file is not null)
+                return file;
+        }
+        return null;
+    }
+
+    private async Task<ModrinthFile?> GetVersionByIdAsync(string versionId, string fallbackProjectId)
+    {
+        var url = "https://api.modrinth.com/v2/version/" + Uri.EscapeDataString(versionId);
+        using var response = await Client.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return ParseModrinthFile(document.RootElement, fallbackProjectId, fallbackProjectId);
+    }
+
+    private ModrinthFile? ParseModrinthFile(JsonElement version, string fallbackProjectId, string fallbackName)
+    {
+        if (!version.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array)
+            return null;
+        var file = files.EnumerateArray().FirstOrDefault(item =>
+            item.TryGetProperty("primary", out var primary) && primary.ValueKind == JsonValueKind.True);
+        if (file.ValueKind == JsonValueKind.Undefined)
+            file = files.EnumerateArray().FirstOrDefault();
+        if (file.ValueKind == JsonValueKind.Undefined)
+            return null;
+
+        var url = file.TryGetProperty("url", out var urlElement) ? urlElement.GetString() ?? "" : "";
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var fileUri) || fileUri.Scheme != Uri.UriSchemeHttps)
+            return null;
+
+        var projectId = version.TryGetProperty("project_id", out var projectElement)
+            ? projectElement.GetString() ?? fallbackProjectId
+            : fallbackProjectId;
+        var versionId = version.TryGetProperty("id", out var idElement) ? idElement.GetString() ?? "" : "";
+        var versionNumber = version.TryGetProperty("version_number", out var numberElement) ? numberElement.GetString() ?? "" : "";
+        var versionName = version.TryGetProperty("name", out var nameElement) ? nameElement.GetString() ?? versionNumber : versionNumber;
+        var fileName = file.TryGetProperty("filename", out var fileNameElement) ? fileNameElement.GetString() ?? "download.jar" : "download.jar";
+        var dependencies = new List<ModrinthDependency>();
+        if (version.TryGetProperty("dependencies", out var dependencyArray) && dependencyArray.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var dependency in dependencyArray.EnumerateArray())
+            {
+                var project = dependency.TryGetProperty("project_id", out var dependencyProject) ? dependencyProject.GetString() : null;
+                var dependencyVersion = dependency.TryGetProperty("version_id", out var dependencyVersionElement) ? dependencyVersionElement.GetString() : null;
+                var dependencyType = dependency.TryGetProperty("dependency_type", out var dependencyTypeElement) ? dependencyTypeElement.GetString() ?? "" : "";
+                var dependencyFile = dependency.TryGetProperty("file_name", out var dependencyFileElement) ? dependencyFileElement.GetString() : null;
+                dependencies.Add(new ModrinthDependency(project, dependencyVersion, dependencyType, dependencyFile));
+            }
+        }
+
+        return new ModrinthFile(projectId, string.IsNullOrWhiteSpace(fallbackName) ? projectId : fallbackName, versionName, fileName, url, versionId, versionNumber, dependencies);
+    }
+
+    private async Task<InstallResolution> BuildInstallPlanAsync(IReadOnlyList<ModrinthFile> roots)
+    {
+        var resolved = new Dictionary<string, ModrinthFile>(StringComparer.OrdinalIgnoreCase);
+        var conflicts = new List<string>();
+        var installed = LoadInstalledAddons();
+        var rootIds = roots.Select(item => item.ProjectId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var visitedVersions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        async Task VisitAsync(ModrinthFile item, bool requiredDependency)
+        {
+            if (string.IsNullOrWhiteSpace(item.ProjectId) || string.IsNullOrWhiteSpace(item.VersionId))
+            {
+                conflicts.Add("A selected project or dependency has missing version information.");
+                return;
+            }
+
+            var visitKey = item.ProjectId + ":" + item.VersionId;
+            if (!visitedVersions.Add(visitKey))
+                return;
+
+            if (resolved.TryGetValue(item.ProjectId, out var existingPlan))
+            {
+                if (!existingPlan.VersionId.Equals(item.VersionId, StringComparison.OrdinalIgnoreCase))
+                    conflicts.Add(item.Name + " is required at two different versions: " + existingPlan.VersionNumber + " and " + item.VersionNumber + ".");
+                return;
+            }
+
+            var installedItem = installed.FirstOrDefault(entry =>
+                entry.ProjectId.Equals(item.ProjectId, StringComparison.OrdinalIgnoreCase) &&
+                IsAddonFilePresent(entry));
+            var alreadyInstalled = installedItem is not null &&
+                installedItem.VersionId.Equals(item.VersionId, StringComparison.OrdinalIgnoreCase);
+
+            if (requiredDependency && installedItem is not null && !alreadyInstalled)
+            {
+                conflicts.Add(item.Name + " is already installed as version " + installedItem.VersionNumber + " but a selected mod requires " + item.VersionNumber + ".");
+                return;
+            }
+
+            if (!alreadyInstalled)
+                resolved[item.ProjectId] = item;
+
+            foreach (var dependency in item.Dependencies)
+            {
+                if (dependency.Type.Equals("required", StringComparison.OrdinalIgnoreCase))
+                {
+                    ModrinthFile? dependencyFile = null;
+                    try
+                    {
+                        if (!string.IsNullOrWhiteSpace(dependency.VersionId))
+                            dependencyFile = await GetVersionByIdAsync(dependency.VersionId, dependency.ProjectId ?? "");
+                        else if (!string.IsNullOrWhiteSpace(dependency.ProjectId))
+                            dependencyFile = await GetLatestFileAsync(dependency.ProjectId, dependency.ProjectId);
+                    }
+                    catch (Exception ex)
+                    {
+                        conflicts.Add("Could not resolve a required dependency for " + item.Name + ": " + ex.Message);
+                    }
+
+                    if (dependencyFile is null)
+                    {
+                        conflicts.Add("A required dependency for " + item.Name + " has no compatible downloadable version.");
+                        continue;
+                    }
+
+                    await VisitAsync(dependencyFile, true);
+                }
+                else if (dependency.Type.Equals("incompatible", StringComparison.OrdinalIgnoreCase))
+                {
+                    var targetProjectId = dependency.ProjectId;
+                    ModrinthFile? targetVersion = null;
+                    if (string.IsNullOrWhiteSpace(targetProjectId) && !string.IsNullOrWhiteSpace(dependency.VersionId))
+                    {
+                        try
+                        {
+                            targetVersion = await GetVersionByIdAsync(dependency.VersionId, "");
+                            targetProjectId = targetVersion?.ProjectId;
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(targetProjectId))
+                    {
+                        var planned = resolved.TryGetValue(targetProjectId, out var plannedItem);
+                        var installedMatch = installed.FirstOrDefault(entry =>
+                            entry.ProjectId.Equals(targetProjectId, StringComparison.OrdinalIgnoreCase) &&
+                            IsAddonFilePresent(entry));
+                        var versionMatches = string.IsNullOrWhiteSpace(dependency.VersionId) ||
+                            (planned && plannedItem!.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase)) ||
+                            (installedMatch is not null && installedMatch.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase));
+                        if ((planned || installedMatch is not null) && versionMatches)
+                            conflicts.Add(item.Name + " is incompatible with " + targetProjectId + ".");
+                    }
+                }
+            }
+        }
+
+        foreach (var root in roots)
+            await VisitAsync(root, false);
+
+        foreach (var item in resolved.Values.ToList())
+        {
+            foreach (var dependency in item.Dependencies.Where(entry => entry.Type.Equals("incompatible", StringComparison.OrdinalIgnoreCase)))
+            {
+                var targetProjectId = dependency.ProjectId;
+                ModrinthFile? targetVersion = null;
+                if (string.IsNullOrWhiteSpace(targetProjectId) && !string.IsNullOrWhiteSpace(dependency.VersionId))
+                {
+                    try
+                    {
+                        targetVersion = await GetVersionByIdAsync(dependency.VersionId, "");
+                        targetProjectId = targetVersion?.ProjectId;
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(targetProjectId))
+                    continue;
+
+                var planned = resolved.TryGetValue(targetProjectId, out var plannedItem);
+                var installedMatch = installed.FirstOrDefault(entry =>
+                    entry.ProjectId.Equals(targetProjectId, StringComparison.OrdinalIgnoreCase) &&
+                    IsAddonFilePresent(entry));
+                var versionMatches = string.IsNullOrWhiteSpace(dependency.VersionId) ||
+                    (planned && plannedItem!.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase)) ||
+                    (installedMatch is not null && installedMatch.VersionId.Equals(dependency.VersionId, StringComparison.OrdinalIgnoreCase));
+                if ((planned || installedMatch is not null) && versionMatches)
+                    conflicts.Add(item.Name + " is incompatible with " + targetProjectId + ".");
+            }
+        }
+
+        foreach (var rootId in rootIds)
+        {
+            var selectedVersions = roots.Where(item => item.ProjectId.Equals(rootId, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (selectedVersions.Select(item => item.VersionId).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+                conflicts.Add(rootId + " was selected with conflicting versions.");
+        }
+
+        return new InstallResolution(resolved.Values.ToList(), conflicts.Distinct().ToList());
     }
 
     private string InstalledMetadataPath => Path.Combine(_serverDirectory, ".misg-modrinth-installed.json");
@@ -389,10 +729,19 @@ public sealed class ModrinthDownloaderForm : Form
         return new List<InstalledAddon>();
     }
 
+    private bool IsAddonFilePresent(InstalledAddon addon)
+    {
+        var directory = Path.Combine(_serverDirectory, _plugins ? "plugins" : "mods");
+        var fileName = Path.GetFileName(addon.FileName);
+        return !string.IsNullOrWhiteSpace(fileName) && File.Exists(Path.Combine(directory, fileName));
+    }
+
     private void SaveInstalledAddon(InstalledAddon addon)
     {
         var installed = LoadInstalledAddons();
-        installed.RemoveAll(item => item.FileName.Equals(addon.FileName, StringComparison.OrdinalIgnoreCase));
+        installed.RemoveAll(item =>
+            item.FileName.Equals(addon.FileName, StringComparison.OrdinalIgnoreCase) ||
+            item.ProjectId.Equals(addon.ProjectId, StringComparison.OrdinalIgnoreCase));
         installed.Add(addon);
         File.WriteAllText(InstalledMetadataPath, JsonSerializer.Serialize(installed, new JsonSerializerOptions { WriteIndented = true }));
     }
@@ -495,8 +844,12 @@ public sealed class ModrinthDownloaderForm : Form
 
     private sealed record InstalledAddon(string ProjectId, string Title, string VersionId, string VersionNumber, string FileName, string Loader);
 
-    private sealed record ModrinthFile(string Name, string FileName, string Url, string VersionId, string VersionNumber)
+    private sealed record ModrinthDependency(string? ProjectId, string? VersionId, string Type, string? FileName);
+
+    private sealed record InstallResolution(List<ModrinthFile> Files, List<string> Conflicts);
+
+    private sealed record ModrinthFile(string ProjectId, string Name, string VersionName, string FileName, string Url, string VersionId, string VersionNumber, List<ModrinthDependency> Dependencies)
     {
-        public override string ToString() => Name + " — " + FileName;
+        public override string ToString() => VersionName + " — " + FileName;
     }
 }

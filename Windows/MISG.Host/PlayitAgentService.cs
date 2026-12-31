@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace MISG.Host;
@@ -5,6 +6,7 @@ namespace MISG.Host;
 public static class PlayitAgentService
 {
     private const string ServiceName = "playitd";
+    private static readonly ConcurrentDictionary<int, byte> MonitoredProcesses = new();
 
     public static bool IsServiceInstalled()
     {
@@ -58,7 +60,7 @@ public static class PlayitAgentService
         return false;
     }
 
-    public static bool ConnectIfInstalled()
+    public static bool ConnectIfInstalled(int? localPort = null)
     {
         if (!EnsureServiceRunning())
             return false;
@@ -68,9 +70,10 @@ public static class PlayitAgentService
             return false;
 
         var processName = Path.GetFileNameWithoutExtension(agentPath);
-        if (Process.GetProcessesByName(processName).Length == 0)
+        var process = Process.GetProcessesByName(processName).FirstOrDefault();
+        if (process is null)
         {
-            Process.Start(new ProcessStartInfo
+            process = Process.Start(new ProcessStartInfo
             {
                 FileName = agentPath,
                 WorkingDirectory = Path.GetDirectoryName(agentPath)!,
@@ -78,7 +81,48 @@ public static class PlayitAgentService
             });
         }
 
+        if (process is null)
+            return false;
+
+        MonitorAndCloseWindowWhenConnected(process, localPort);
         return true;
+    }
+
+    private static void MonitorAndCloseWindowWhenConnected(Process process, int? localPort)
+    {
+        if (!MonitoredProcesses.TryAdd(process.Id, 0))
+            return;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var deadline = DateTime.UtcNow.AddMinutes(15);
+                while (DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2));
+                    if (process.HasExited)
+                        return;
+
+                    var status = NetworkStatusService.GetPlayitTunnelStatus(localPort);
+                    if (string.IsNullOrWhiteSpace(status.Address))
+                        continue;
+
+                    process.Refresh();
+                    if (process.MainWindowHandle != IntPtr.Zero)
+                        process.CloseMainWindow();
+                    return;
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                MonitoredProcesses.TryRemove(process.Id, out _);
+                process.Dispose();
+            }
+        });
     }
 
     private static Process CreateScProcess(string arguments) => new()

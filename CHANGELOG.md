@@ -5,18 +5,31 @@ All notable changes to MISG are documented here.
 ## [Unreleased]
 
 ### Added
-- Added dashboard network details showing the selected server's local IPv4 address and configured Minecraft port.
-- Added Playit tunnel address detection from the official Playit service logs; the dashboard shows a waiting or disconnected state when no active tunnel address is available.
+- Added Modrinth API search and version selection for Java resource packs and datapacks.
+- Apply Modrinth resource-pack CDN URLs and SHA-1 hashes directly to server.properties.
+- Install Modrinth datapack ZIP files into the selected world's datapacks folder.
+- Added searchable server.properties settings with boolean dropdowns and numeric/text value editing.
+- Default missing or blank Java white-list settings to false without overriding an explicit true setting.
 
-### Fixed
-- Separated Device Usage metrics from the server status label so periodic metric updates no longer overwrite the running/offline status or cause the status text to flicker.
-- Refreshes local and Playit network information periodically without rebuilding dashboard controls.
-- Kept the Playit background service installation and startup flow in the same test build.
+### Changed
+- Replaced manual URL/import-first resource-pack and datapack workflows with the Modrinth browser.
 
+### Added
+- Added separate Copy actions for the dashboard Local IP and Playit Tunnel Address.
+- Added multi-select Modrinth installation with one batch install action.
+- Added automatic installation of required Modrinth dependencies.
+- Added dependency conflict checks for incompatible versions and explicitly incompatible projects.
 
-### Fixed
-- Replaced the Playit standalone-only download with the official signed Windows MSI installer, verified by SHA-256, so MISG installs and checks the `playitd` background service before connecting.
-- Added Windows service detection and startup handling; the Playit tray app is opened after the background service is confirmed running.
+### Changed
+- Read Playit tunnel status and display addresses through the official Windows named-pipe IPC instead of parsing Playit log files.
+- Match the displayed Playit tunnel to the selected Minecraft server port when multiple tunnels exist.
+- Run network status refreshes asynchronously so a slow Playit response does not block the dashboard.
+- Keep Modrinth project icons in temporary memory only, with bounded downloads and no USB image cache.
+
+### Changed
+- Load Modrinth project icons only when their result rows are drawn, instead of downloading every result icon immediately.
+- Keep icon images in temporary memory only; do not write icon files or an icon cache to the USB/server storage.
+- Limit concurrent icon requests and skip unusually large icon responses.
 
 
 ### Added

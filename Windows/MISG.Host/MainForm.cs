@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 
 namespace MISG.Host;
 
@@ -23,12 +24,14 @@ public sealed class MainForm : Form
     private bool _scheduledRestartInProgress;
     private bool _scheduledBackupInProgress;
     private DateTime _lastNetworkRefresh = DateTime.MinValue;
+    private bool _networkRefreshInProgress;
     private string? _scheduledBackupProfileId;
     private readonly Button _modsButton = new();
     private readonly Button _settingsButton = new();
     private readonly NotifyIcon _trayIcon = new();
     private readonly System.Windows.Forms.Timer _automationTimer = new();
     private bool _autoStartAttempted;
+    private bool _autoStartCheckInProgress;
     private bool _backgroundLaunch;
     private readonly System.Windows.Forms.Timer _refreshTimer = new();
     private readonly CheckBox _eula = new();
@@ -150,7 +153,7 @@ public sealed class MainForm : Form
         sidebar.Controls.Add(new Label { Text = "STORAGE MODE\nServer files stay in your selected folder or USB drive", ForeColor = Color.FromArgb(155, 165, 185), AutoSize = true, Location = new Point(18, 570), Anchor = AnchorStyles.Bottom | AnchorStyles.Left });
 
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 24, 28, 20), RowCount = 5, ColumnCount = 1, BackColor = _background };
-        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 86));
+        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
         main.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -163,13 +166,14 @@ public sealed class MainForm : Form
         _status.Text = "●  OFFLINE";
         _status.ForeColor = Color.FromArgb(155, 165, 185);
         _status.AutoSize = true;
-        _status.Location = new Point(3, 48);
-        header.Controls.Add(_status);
         _deviceUsage.ForeColor = Color.FromArgb(155, 165, 185);
         _deviceUsage.AutoSize = true;
         _deviceUsage.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _deviceUsage.Location = new Point(430, 48);
+        _deviceUsage.Location = new Point(430, 38);
         header.Controls.Add(_deviceUsage);
+        _status.Location = new Point(430, 64);
+        _status.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        header.Controls.Add(_status);
 
         var summary = new Panel { Dock = DockStyle.Fill, BackColor = _panel, Padding = new Padding(18) };
         main.Controls.Add(summary, 0, 1);
@@ -183,10 +187,22 @@ public sealed class MainForm : Form
         _localIp.AutoSize = true;
         _localIp.Location = new Point(105, 54);
         summary.Controls.Add(_localIp);
+        var copyLocalIp = MakeButton("Copy", Color.FromArgb(55, 62, 78), Color.White);
+        copyLocalIp.Size = new Size(72, 27);
+        copyLocalIp.Location = new Point(560, 48);
+        copyLocalIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
+        summary.Controls.Add(copyLocalIp);
         _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
         _playitIp.AutoSize = true;
         _playitIp.Location = new Point(20, 82);
         summary.Controls.Add(_playitIp);
+        var copyPlayitIp = MakeButton("Copy", Color.FromArgb(55, 62, 78), Color.White);
+        copyPlayitIp.Size = new Size(72, 27);
+        copyPlayitIp.Location = new Point(560, 76);
+        copyPlayitIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
+        summary.Controls.Add(copyPlayitIp);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
         _eula.AutoSize = true;
@@ -232,7 +248,10 @@ public sealed class MainForm : Form
         _console.MouseUp += (_, _) =>
         {
             if (!_console.ReadOnly && _console.SelectionStart < _consoleInputStart)
-                _console.SelectionStart = _console.TextLength;
+            {
+                _console.SelectionStart = _consoleInputStart;
+                _console.SelectionLength = 0;
+            }
         };
         main.Controls.Add(_console, 0, 3);
 
@@ -243,7 +262,7 @@ public sealed class MainForm : Form
 
         var playitButton = MakeButton("Connect Playit", Color.FromArgb(55, 62, 78), Color.White);
         playitButton.Size = new Size(145, 42);
-        playitButton.Click += (_, _) => { if (PlayitAgentService.ConnectIfInstalled()) AppendConsole("Playit agent launched or is already running."); else { using var setup = new PlayitSetupForm(); setup.ShowDialog(this); } };
+        playitButton.Click += (_, _) => { if (PlayitAgentService.ConnectIfInstalled(GetSelectedPlayitPort())) AppendConsole("Playit opened for setup. Its window will close after the selected server tunnel is connected; the background service will remain running."); else { using var setup = new PlayitSetupForm(); setup.ShowDialog(this); } };
         actions.Controls.Add(playitButton);
 
         var usbSetupButton = MakeButton("Install / Copy MISG", Color.FromArgb(55, 62, 78), Color.White);
@@ -360,66 +379,52 @@ public sealed class MainForm : Form
         MessageBox.Show(this, profile.Name + " is now the only automatic server. Selecting another version will replace this one.", "Automatic server selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
-    private void CheckAutomaticServer()
+    private async void CheckAutomaticServer()
     {
+        if (_autoStartCheckInProgress || _autoStartAttempted || !PortablePaths.HasSavedDestination)
+            return;
+
+        _autoStartCheckInProgress = true;
         try
         {
-            var connectedRoot = FindConnectedMisgRoot();
-            if (connectedRoot is null)
-            {
-                _autoStartAttempted = false;
+            if (!Directory.Exists(PortablePaths.Root))
                 return;
-            }
-
-            if (!string.Equals(Path.GetFullPath(PortablePaths.Root), Path.GetFullPath(connectedRoot), StringComparison.OrdinalIgnoreCase))
-            {
-                PortablePaths.SetRoot(connectedRoot);
-                _store = new ProfileStore(PortablePaths.Root);
-                RefreshProfiles();
-                _autoStartAttempted = false;
-            }
 
             var settings = AutomationSettings.Load(PortablePaths.Root);
-            if (!settings.Enabled || string.IsNullOrWhiteSpace(settings.AutomaticServerId) || _autoStartAttempted)
+            if (!settings.Enabled || string.IsNullOrWhiteSpace(settings.AutomaticServerId))
                 return;
 
             var profile = _store.Load().FirstOrDefault(item => item.Id == settings.AutomaticServerId);
             if (profile is null)
+            {
+                AppendConsole("Automatic server was not found in the selected storage folder.");
+                _autoStartAttempted = true;
                 return;
+            }
+
             if (IsRunning(profile))
             {
                 _autoStartAttempted = true;
                 return;
             }
 
-            _autoStartAttempted = true;
+            var selected = _profiles.Items.Cast<ServerProfile>().FirstOrDefault(item => item.Id == profile.Id);
+            if (selected is null)
+                RefreshProfiles();
             _profiles.SelectedItem = _profiles.Items.Cast<ServerProfile>().FirstOrDefault(item => item.Id == profile.Id);
-            StartServer();
+            _autoStartAttempted = true;
+            AppendConsole("Automatically starting server: " + profile.Name + ".");
+            await StartServerAsync(profile);
         }
         catch (Exception ex)
         {
+            _autoStartAttempted = true;
             AppendConsole("Automatic startup check: " + ex.Message);
         }
-    }
-
-    private static string? FindConnectedMisgRoot()
-    {
-        foreach (var drive in DriveInfo.GetDrives())
+        finally
         {
-            try
-            {
-                if (!drive.IsReady)
-                    continue;
-                var candidate = Path.Combine(drive.RootDirectory.FullName, "MISG");
-                if (File.Exists(Path.Combine(candidate, "MISG-PORTABLE.ID")) &&
-                    File.Exists(Path.Combine(candidate, "MISG.Host.exe")))
-                    return candidate;
-            }
-            catch
-            {
-            }
+            _autoStartCheckInProgress = false;
         }
-        return null;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -1148,9 +1153,9 @@ public sealed class MainForm : Form
         var directory = _store.GetDirectory(profile);
         if (string.IsNullOrWhiteSpace(directory))
             return;
-        using var dialog = new ResourcePackManagerForm(directory);
+        using var dialog = new ModrinthPackBrowserForm(profile, directory, false);
         if (dialog.ShowDialog(this) == DialogResult.OK)
-            AppendConsole("Saved resource-pack settings for " + profile.Name + ".");
+            AppendConsole("Applied a Modrinth resource pack for " + profile.Name + ".");
     }
 
     private void OpenDatapackManager()
@@ -1165,7 +1170,7 @@ public sealed class MainForm : Form
         var directory = _store.GetDirectory(profile);
         if (string.IsNullOrWhiteSpace(directory))
             return;
-        using var dialog = new DatapackManagerForm(profile, directory);
+        using var dialog = new ModrinthPackBrowserForm(profile, directory, true);
         dialog.ShowDialog(this);
     }
 
@@ -1173,7 +1178,7 @@ public sealed class MainForm : Form
     {
         if (DateTime.UtcNow - _lastNetworkRefresh >= TimeSpan.FromSeconds(5))
         {
-            UpdateNetworkInformation(_profiles.SelectedItem as ServerProfile);
+            _ = UpdateNetworkInformationAsync(_profiles.SelectedItem as ServerProfile);
             _lastNetworkRefresh = DateTime.UtcNow;
         }
 
@@ -1187,15 +1192,80 @@ public sealed class MainForm : Form
         _deviceUsage.Text = "Device Usage  ·  " + runner.GetMetricsSummary();
     }
 
-    private void UpdateNetworkInformation(ServerProfile? profile)
+    private int? GetSelectedPlayitPort()
     {
-        var port = profile is null ? null : NetworkStatusService.GetServerPort(_store.GetDirectory(profile), profile.Edition);
-        var localAddress = NetworkStatusService.GetLocalAddress();
-        _localIp.Text = localAddress is null
-            ? "Local IP: unavailable"
-            : "Local IP: " + localAddress + (port is null ? "" : ":" + port);
-        var playitAddress = NetworkStatusService.GetPlayitTunnelAddress();
-        _playitIp.Text = "Playit IP: " + (playitAddress ?? (PlayitAgentService.IsServiceRunning() ? "Waiting for tunnel" : "Not connected"));
+        if (_profiles.SelectedItem is not ServerProfile profile)
+            return null;
+        var directory = _store.GetDirectory(profile);
+        return NetworkStatusService.GetServerPort(directory, profile.Edition);
+    }
+
+    private async Task UpdateNetworkInformationAsync(ServerProfile? profile)
+    {
+        if (_networkRefreshInProgress)
+            return;
+
+        _networkRefreshInProgress = true;
+        var profileId = profile?.Id;
+        try
+        {
+            _playitIp.Text = "Playit IP: Checking...";
+            var directory = profile is null ? "" : _store.GetDirectory(profile);
+            var network = await Task.Run(() =>
+            {
+                var port = profile is null ? null : NetworkStatusService.GetServerPort(directory, profile.Edition);
+                var localAddress = NetworkStatusService.GetLocalAddress();
+                var serviceRunning = PlayitAgentService.IsServiceRunning();
+                var tunnelStatus = serviceRunning
+                    ? NetworkStatusService.GetPlayitTunnelStatus(port)
+                    : new NetworkStatusService.PlayitTunnelStatus(false, null);
+                return (Port: port, LocalAddress: localAddress, ServiceRunning: serviceRunning, TunnelStatus: tunnelStatus);
+            });
+
+            if (IsDisposed || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
+                return;
+
+            _localIp.Text = network.LocalAddress is null
+                ? "Local IP: unavailable"
+                : "Local IP: " + network.LocalAddress + (network.Port is null ? "" : ":" + network.Port);
+            var playitStatus = network.TunnelStatus.Address ??
+                (!network.ServiceRunning ? "Not connected" : network.TunnelStatus.IsAvailable ? "Waiting for tunnel" : "Status unavailable");
+            _playitIp.Text = "Playit IP: " + playitStatus;
+        }
+        catch
+        {
+            if (!IsDisposed && (_profiles.SelectedItem as ServerProfile)?.Id == profileId)
+                _playitIp.Text = "Playit IP: Status unavailable";
+        }
+        finally
+        {
+            _networkRefreshInProgress = false;
+        }
+    }
+
+    private void CopyNetworkValue(string label, string prefix, string displayName)
+    {
+        var value = label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? label[prefix.Length..].Trim()
+            : "";
+        if (string.IsNullOrWhiteSpace(value) ||
+            value.Equals("unavailable", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Waiting for tunnel", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Not connected", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, displayName + " is not available yet.", "Nothing to copy", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(value);
+            AppendConsole(displayName + " copied to clipboard.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not copy the address: " + ex.Message, "Clipboard unavailable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void HandleUnexpectedExit(ServerProfile profile, ServerRunner runner)
@@ -1329,6 +1399,34 @@ public sealed class MainForm : Form
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ConsoleScrollInfo
+    {
+        public uint Size;
+        public uint Mask;
+        public int Minimum;
+        public int Maximum;
+        public uint Page;
+        public int Position;
+        public int TrackPosition;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetScrollInfo")]
+    private static extern bool GetConsoleScrollInfo(IntPtr handle, int bar, ref ConsoleScrollInfo info);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessage")]
+    private static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr wParam, IntPtr lParam);
+
+    private bool IsConsoleAtBottom()
+    {
+        if (!_console.IsHandleCreated)
+            return true;
+        var info = new ConsoleScrollInfo { Size = (uint)Marshal.SizeOf<ConsoleScrollInfo>(), Mask = 0x17 };
+        if (!GetConsoleScrollInfo(_console.Handle, 1, ref info))
+            return _console.SelectionStart >= Math.Max(0, _console.TextLength - 2);
+        return info.Position + (int)info.Page >= info.Maximum - 1;
+    }
+
     private void AppendConsole(string line)
     {
         if (IsDisposed)
@@ -1348,6 +1446,8 @@ public sealed class MainForm : Form
         catch
         {
         }
+        var followOutput = IsConsoleAtBottom();
+        var firstVisibleLine = SendMessage(_console.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero).ToInt32();
         var pending = "";
         if (!_console.ReadOnly && _consoleInputStart > 0 && _consoleInputStart <= _console.TextLength)
         {
@@ -1362,7 +1462,16 @@ public sealed class MainForm : Form
             _console.AppendText("> " + pending);
             _consoleInputStart = _console.TextLength - pending.Length;
         }
-        _console.SelectionStart = _console.TextLength;
-        _console.ScrollToCaret();
+        if (followOutput)
+        {
+            _console.SelectionStart = _console.TextLength;
+            _console.SelectionLength = 0;
+            _console.ScrollToCaret();
+        }
+        else
+        {
+            var currentFirstVisibleLine = SendMessage(_console.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero).ToInt32();
+            SendMessage(_console.Handle, 0x00B6, IntPtr.Zero, new IntPtr(firstVisibleLine - currentFirstVisibleLine));
+        }
     }
 }
