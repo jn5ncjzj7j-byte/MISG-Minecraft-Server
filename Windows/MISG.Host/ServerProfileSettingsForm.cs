@@ -11,6 +11,7 @@ public sealed class ServerProfileSettingsForm : Form
 
     public ServerProfileSettingsForm(ServerProfile profile)
     {
+        ResponsiveLayout.Enable(this);
         _profile = profile;
         Text = "Performance settings · " + profile.Name;
         Size = new Size(520, 310);
