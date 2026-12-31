@@ -65,7 +65,7 @@ public sealed class MainForm : Form
             if (!PortablePaths.HasSavedDestination && !EnsureDestinationSelected())
                 return;
             RefreshProfiles();
-            AppendConsole("USB health: " + UsbHealthService.Check(PortablePaths.Root, _store));
+            AppendConsole("Storage health: " + UsbHealthService.Check(PortablePaths.Root, _store));
             if (AutomationSettings.Load(PortablePaths.Root).AutoConnectPlayit)
             {
                 var connected = PlayitAgentService.ConnectIfInstalled();
@@ -110,7 +110,7 @@ public sealed class MainForm : Form
         add.Click += (_, _) => AddServer();
         sidebar.Controls.Add(add);
 
-        var storage = MakeButton("Choose storage location", Color.FromArgb(55, 62, 78), Color.White);
+        var storage = MakeButton("Choose storage folder", Color.FromArgb(55, 62, 78), Color.White);
         var importFolder = MakeButton("Import server folder", Color.FromArgb(55, 62, 78), Color.White);
         importFolder.Location = new Point(18, 162);
         importFolder.Size = new Size(205, 38);
@@ -141,7 +141,7 @@ public sealed class MainForm : Form
         _profiles.DisplayMember = "Name";
         _profiles.SelectedIndexChanged += (_, _) => UpdateSelection();
         sidebar.Controls.Add(_profiles);
-        sidebar.Controls.Add(new Label { Text = "PORTABLE MODE\nServer files stay in your selected USB folder", ForeColor = Color.FromArgb(155, 165, 185), AutoSize = true, Location = new Point(18, 570), Anchor = AnchorStyles.Bottom | AnchorStyles.Left });
+        sidebar.Controls.Add(new Label { Text = "STORAGE MODE\nServer files stay in your selected folder or USB drive", ForeColor = Color.FromArgb(155, 165, 185), AutoSize = true, Location = new Point(18, 570), Anchor = AnchorStyles.Bottom | AnchorStyles.Left });
 
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 24, 28, 20), RowCount = 5, ColumnCount = 1, BackColor = _background };
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 86));
@@ -228,7 +228,7 @@ public sealed class MainForm : Form
         playitButton.Click += (_, _) => { if (PlayitAgentService.ConnectIfInstalled()) AppendConsole("Playit agent launched or is already running."); else { using var setup = new PlayitSetupForm(); setup.ShowDialog(this); } };
         actions.Controls.Add(playitButton);
 
-        var usbSetupButton = MakeButton("USB Setup / Copy", Color.FromArgb(55, 62, 78), Color.White);
+        var usbSetupButton = MakeButton("Install / Copy MISG", Color.FromArgb(55, 62, 78), Color.White);
         usbSetupButton.Size = new Size(155, 42);
         usbSetupButton.Click += (_, _) => { using var setup = new PortableSetupForm(); setup.ShowDialog(this); };
         actions.Controls.Add(usbSetupButton);
@@ -445,7 +445,7 @@ public sealed class MainForm : Form
 
         using var picker = new FolderBrowserDialog
         {
-            Description = "Choose your USB drive or a folder where MISG should store Minecraft servers, worlds, backups, and Java runtimes.",
+            Description = "Choose a USB drive or any folder on this PC where MISG should store Minecraft servers, worlds, backups, and Java runtimes.",
             UseDescriptionForTitle = true,
             ShowNewFolderButton = true
         };
@@ -479,7 +479,7 @@ public sealed class MainForm : Form
     {
         using var picker = new FolderBrowserDialog
         {
-            Description = "Select the USB drive or folder where MISG should keep all server profiles, worlds, backups, downloads, and Java runtimes.",
+            Description = "Select a USB drive or any folder on this PC where MISG should keep all server profiles, worlds, backups, downloads, and Java runtimes.",
             UseDescriptionForTitle = true,
             ShowNewFolderButton = true,
             SelectedPath = Directory.Exists(PortablePaths.Root) ? PortablePaths.Root : Environment.GetFolderPath(Environment.SpecialFolder.MyComputer)
@@ -501,7 +501,7 @@ public sealed class MainForm : Form
             _store = new ProfileStore(PortablePaths.Root);
             RefreshProfiles();
             AppendConsole("Storage location changed to: " + PortablePaths.Root);
-            MessageBox.Show(this, "MISG will now use this location for server data, worlds, downloads, backups, and Java runtimes. Existing data on another USB drive is not moved automatically.", "Storage location updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "MISG will now use this location for server data, worlds, downloads, backups, and Java runtimes. Existing data in the previous location is not moved automatically.", "Storage location updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
