@@ -16,6 +16,7 @@ All notable changes to MISG are documented here.
 
 ### Fixed
 - Restored the Windows Host project definition so MSBuild can load and publish MISG.Host.
+- Corrected stable release tag parsing so the updater recognizes standard major.minor.patch versions.
 
 ### Verification
 - Source changes are committed on the feature branch.
