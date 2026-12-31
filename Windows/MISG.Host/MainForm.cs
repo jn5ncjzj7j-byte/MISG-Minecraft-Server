@@ -46,7 +46,7 @@ public sealed class MainForm : Form
         _backgroundLaunch = backgroundLaunch;
         PortablePaths.Initialize();
         _store = PortablePaths.HasSavedDestination ? new ProfileStore(PortablePaths.Root) : null!;
-        Text = "MISG Server Host";
+        Text = "MISG Minecraft Server Manager";
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico");
         if (File.Exists(iconPath))
             Icon = new Icon(iconPath);
@@ -111,7 +111,7 @@ public sealed class MainForm : Form
             sidebar.Controls.Add(logo);
         }
         sidebar.Controls.Add(new Label { Text = "MISG", Font = new Font("Segoe UI", 23, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(85, 19) });
-        sidebar.Controls.Add(new Label { Text = "MINECRAFT SERVER HOST", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(88, 55) });
+        sidebar.Controls.Add(new Label { Text = "MINECRAFT SERVER MANAGER", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(88, 55) });
 
         var add = MakeButton("+  Add server", _accent, Color.White);
         add.Location = new Point(18, 112);
@@ -138,10 +138,15 @@ public sealed class MainForm : Form
         _settingsButton.FlatAppearance.BorderSize = 0;
         _settingsButton.Click += (_, _) => OpenAutomationSettings();
         sidebar.Controls.Add(_settingsButton);
-        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 298) });
+        var about = MakeButton("ⓘ  About MISG", Color.FromArgb(55, 62, 78), Color.White);
+        about.Location = new Point(18, 294);
+        about.Size = new Size(205, 36);
+        about.Click += (_, _) => MessageBox.Show(this, "MISG Minecraft Server Manager\n\nCreate and manage Minecraft Java, Bedrock, and crossplay servers. Choose any storage location, including a folder on this PC, an external drive, or a USB drive.\n\nWindows edition · Portable storage · Server management", "About MISG", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        sidebar.Controls.Add(about);
+        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 338) });
 
-        _profiles.Location = new Point(15, 324);
-        _profiles.Size = new Size(215, 216);
+        _profiles.Location = new Point(15, 364);
+        _profiles.Size = new Size(215, 176);
         _profiles.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _profiles.BackColor = _panel;
         _profiles.ForeColor = Color.White;
@@ -321,7 +326,7 @@ public sealed class MainForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open MISG", null, (_, _) => ShowFromTray());
         menu.Items.Add("Exit MISG", null, (_, _) => { _trayIcon.Visible = false; Application.Exit(); });
-        _trayIcon.Text = "MISG Minecraft Server USB";
+        _trayIcon.Text = "MISG Minecraft Server Manager";
         _trayIcon.Icon = Icon ?? SystemIcons.Application;
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => ShowFromTray();
