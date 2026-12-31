@@ -774,7 +774,6 @@ public sealed class MainForm : Form
         _start.Enabled = profile is not null && !_serverActionInProgress;
         _restart.Enabled = running && !_serverActionInProgress;
         _status.Text = running ? "●  RUNNING" : "●  OFFLINE";
-        UpdateNetworkInformation(profile);
         _deviceUsage.Text = running && _runners.TryGetValue(profile!.Id, out var activeRunner) ? activeRunner.GetMetricsSummary() : "Device Usage · —";
         _status.ForeColor = running ? Color.FromArgb(80, 210, 145) : Color.FromArgb(155, 165, 185);
         _eula.Visible = false;
