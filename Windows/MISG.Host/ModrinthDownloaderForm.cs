@@ -564,6 +564,7 @@ public sealed class ModrinthDownloaderForm : Form
         var conflicts = new List<string>();
         var installed = LoadInstalledAddons();
         var rootIds = roots.Select(item => item.ProjectId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var visitedVersions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         async Task VisitAsync(ModrinthFile item, bool requiredDependency)
         {
@@ -573,6 +574,10 @@ public sealed class ModrinthDownloaderForm : Form
                 return;
             }
 
+            var visitKey = item.ProjectId + ":" + item.VersionId;
+            if (!visitedVersions.Add(visitKey))
+                return;
+
             if (resolved.TryGetValue(item.ProjectId, out var existingPlan))
             {
                 if (!existingPlan.VersionId.Equals(item.VersionId, StringComparison.OrdinalIgnoreCase))
@@ -581,16 +586,17 @@ public sealed class ModrinthDownloaderForm : Form
             }
 
             var installedItem = installed.FirstOrDefault(entry => entry.ProjectId.Equals(item.ProjectId, StringComparison.OrdinalIgnoreCase));
-            if (installedItem is not null && installedItem.VersionId.Equals(item.VersionId, StringComparison.OrdinalIgnoreCase))
-                return;
+            var alreadyInstalled = installedItem is not null &&
+                installedItem.VersionId.Equals(item.VersionId, StringComparison.OrdinalIgnoreCase);
 
-            if (requiredDependency && installedItem is not null)
+            if (requiredDependency && installedItem is not null && !alreadyInstalled)
             {
                 conflicts.Add(item.Name + " is already installed as version " + installedItem.VersionNumber + " but a selected mod requires " + item.VersionNumber + ".");
                 return;
             }
 
-            resolved[item.ProjectId] = item;
+            if (!alreadyInstalled)
+                resolved[item.ProjectId] = item;
 
             foreach (var dependency in item.Dependencies)
             {
