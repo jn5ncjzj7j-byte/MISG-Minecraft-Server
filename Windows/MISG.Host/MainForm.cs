@@ -186,31 +186,52 @@ public sealed class MainForm : Form
         _selectedName.Location = new Point(18, 15);
         summary.Controls.Add(_selectedName);
         summary.Controls.Add(new Label { Text = "Network", ForeColor = Color.FromArgb(160, 170, 190), AutoSize = true, Location = new Point(20, 54) });
+        var networkToolTip = new ToolTip();
+        var localIpRow = new Panel
+        {
+            Location = new Point(105, 48),
+            Size = new Size(Math.Max(180, summary.ClientSize.Width - 145), 27),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
         _localIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _localIp.AutoSize = true;
-        _localIp.Location = new Point(105, 54);
-        summary.Controls.Add(_localIp);
+        _localIp.AutoSize = false;
+        _localIp.Location = new Point(0, 0);
+        _localIp.Size = new Size(Math.Max(100, localIpRow.Width - 42), 27);
+        _localIp.TextAlign = ContentAlignment.MiddleLeft;
+        _localIp.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        localIpRow.Controls.Add(_localIp);
         var copyLocalIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
         copyLocalIp.Size = new Size(30, 27);
         copyLocalIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
-        copyLocalIp.Location = new Point(_localIp.Right + 8, 48);
+        copyLocalIp.Location = new Point(localIpRow.ClientSize.Width - 30, 0);
+        copyLocalIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
-        _localIp.TextChanged += (_, _) => copyLocalIp.Location = new Point(_localIp.Right + 8, 48);
-        var networkToolTip = new ToolTip();
         networkToolTip.SetToolTip(copyLocalIp, "Copy local IP address");
-        summary.Controls.Add(copyLocalIp);
+        localIpRow.Controls.Add(copyLocalIp);
+        summary.Controls.Add(localIpRow);
+
+        var playitIpRow = new Panel
+        {
+            Location = new Point(20, 76),
+            Size = new Size(Math.Max(180, summary.ClientSize.Width - 60), 27),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
         _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _playitIp.AutoSize = true;
-        _playitIp.Location = new Point(20, 82);
-        summary.Controls.Add(_playitIp);
+        _playitIp.AutoSize = false;
+        _playitIp.Location = new Point(0, 0);
+        _playitIp.Size = new Size(Math.Max(100, playitIpRow.Width - 42), 27);
+        _playitIp.TextAlign = ContentAlignment.MiddleLeft;
+        _playitIp.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        playitIpRow.Controls.Add(_playitIp);
         var copyPlayitIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
         copyPlayitIp.Size = new Size(30, 27);
         copyPlayitIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
-        copyPlayitIp.Location = new Point(_playitIp.Right + 8, 76);
+        copyPlayitIp.Location = new Point(playitIpRow.ClientSize.Width - 30, 0);
+        copyPlayitIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
-        _playitIp.TextChanged += (_, _) => copyPlayitIp.Location = new Point(_playitIp.Right + 8, 76);
         networkToolTip.SetToolTip(copyPlayitIp, "Copy Playit address");
-        summary.Controls.Add(copyPlayitIp);
+        playitIpRow.Controls.Add(copyPlayitIp);
+        summary.Controls.Add(playitIpRow);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
         _eula.AutoSize = true;
