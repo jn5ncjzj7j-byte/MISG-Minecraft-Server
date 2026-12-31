@@ -57,7 +57,7 @@ public static class PortablePaths
 
     private static void SaveSettings()
     {
-        File.WriteAllText(Path.Combine(Root, "misg.settings"), Root);
+        File.WriteAllText(SettingsFile, Root);
     }
 
     private static void CreateDirectories()
