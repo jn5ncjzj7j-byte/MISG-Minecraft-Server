@@ -53,7 +53,7 @@ internal static class UpdateChecker
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"MISG could not check or install the update.\\n\\n{ex.Message}", "MISG Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show($"MISG could not check or install the update.\n\n{ex.Message}", "MISG Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {
