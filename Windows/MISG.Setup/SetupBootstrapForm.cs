@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.IO.Compression;
 using System.Net.Http;
@@ -173,8 +174,13 @@ internal sealed class SetupBootstrapForm : Form
                 throw new FileNotFoundException("MISG was not found after installation.");
 
             SetProgress(97, "Checking installed files and shortcuts...");
-            SetProgress(100, "Installation completed successfully. Setup is closing...");
-            MessageBox.Show(this, "MISG has been installed successfully. Setup will now close.", "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            SetProgress(100, "Installation completed successfully. Starting MISG...");
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = installedExe,
+                WorkingDirectory = Path.GetDirectoryName(installedExe)!,
+                UseShellExecute = true
+            });
             Close();
         }
         catch (Exception ex)
