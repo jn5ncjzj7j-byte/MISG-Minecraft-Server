@@ -9,6 +9,9 @@ public sealed class MainForm : Form
     private readonly ListBox _profiles = new();
     private readonly RichTextBox _console = new();
     private readonly Label _status = new();
+    private readonly Label _deviceUsage = new();
+    private readonly Label _localIp = new();
+    private readonly Label _playitIp = new();
     private readonly Label _selectedName = new();
     private readonly Button _start = new();
     private readonly Button _restart = new();
@@ -19,6 +22,7 @@ public sealed class MainForm : Form
     private DateTime _lastScheduledRestartDate = DateTime.MinValue;
     private bool _scheduledRestartInProgress;
     private bool _scheduledBackupInProgress;
+    private DateTime _lastNetworkRefresh = DateTime.MinValue;
     private string? _scheduledBackupProfileId;
     private readonly Button _modsButton = new();
     private readonly Button _settingsButton = new();
@@ -161,6 +165,11 @@ public sealed class MainForm : Form
         _status.AutoSize = true;
         _status.Location = new Point(3, 48);
         header.Controls.Add(_status);
+        _deviceUsage.ForeColor = Color.FromArgb(155, 165, 185);
+        _deviceUsage.AutoSize = true;
+        _deviceUsage.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _deviceUsage.Location = new Point(430, 48);
+        header.Controls.Add(_deviceUsage);
 
         var summary = new Panel { Dock = DockStyle.Fill, BackColor = _panel, Padding = new Padding(18) };
         main.Controls.Add(summary, 0, 1);
@@ -169,13 +178,20 @@ public sealed class MainForm : Form
         _selectedName.AutoSize = true;
         _selectedName.Location = new Point(18, 15);
         summary.Controls.Add(_selectedName);
-        summary.Controls.Add(new Label { Text = "Create a server with the automatic downloader or import a Bedrock server.", ForeColor = Color.FromArgb(160, 170, 190), AutoSize = true, Location = new Point(20, 55) });
+        summary.Controls.Add(new Label { Text = "Network", ForeColor = Color.FromArgb(160, 170, 190), AutoSize = true, Location = new Point(20, 54) });
+        _localIp.ForeColor = Color.FromArgb(190, 200, 215);
+        _localIp.AutoSize = true;
+        _localIp.Location = new Point(105, 54);
+        summary.Controls.Add(_localIp);
+        _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
+        _playitIp.AutoSize = true;
+        _playitIp.Location = new Point(20, 82);
+        summary.Controls.Add(_playitIp);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
         _eula.AutoSize = true;
         _eula.Enabled = false;
-        _eula.Location = new Point(20, 82);
-        summary.Controls.Add(_eula);
+        _eula.Visible = false;
 
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 8, 0, 0) };
         main.Controls.Add(actions, 0, 2);
@@ -758,8 +774,9 @@ public sealed class MainForm : Form
         _start.Enabled = profile is not null && !_serverActionInProgress;
         _restart.Enabled = running && !_serverActionInProgress;
         _status.Text = running ? "●  RUNNING" : "●  OFFLINE";
+        _deviceUsage.Text = running && _runners.TryGetValue(profile!.Id, out var activeRunner) ? activeRunner.GetMetricsSummary() : "Device Usage · —";
         _status.ForeColor = running ? Color.FromArgb(80, 210, 145) : Color.FromArgb(155, 165, 185);
-        _eula.Visible = profile?.Edition == "Java";
+        _eula.Visible = false;
         _eula.Checked = profile?.EulaAccepted == true;
         _console.ReadOnly = !running;
         if (running && _consoleInputStart == 0)
@@ -1154,10 +1171,31 @@ public sealed class MainForm : Form
 
     private void UpdateServerMetrics()
     {
+        if (DateTime.UtcNow - _lastNetworkRefresh >= TimeSpan.FromSeconds(5))
+        {
+            UpdateNetworkInformation(_profiles.SelectedItem as ServerProfile);
+            _lastNetworkRefresh = DateTime.UtcNow;
+        }
+
         if (_profiles.SelectedItem is not ServerProfile profile || !_runners.TryGetValue(profile.Id, out var runner) || !runner.IsRunning)
+        {
+            _deviceUsage.Text = "Device Usage  ·  —";
             return;
+        }
+
         runner.RequestMetrics();
-        _status.Text = "●  RUNNING  ·  " + runner.GetMetricsSummary();
+        _deviceUsage.Text = "Device Usage  ·  " + runner.GetMetricsSummary();
+    }
+
+    private void UpdateNetworkInformation(ServerProfile? profile)
+    {
+        var port = profile is null ? null : NetworkStatusService.GetServerPort(_store.GetDirectory(profile), profile.Edition);
+        var localAddress = NetworkStatusService.GetLocalAddress();
+        _localIp.Text = localAddress is null
+            ? "Local IP: unavailable"
+            : "Local IP: " + localAddress + (port is null ? "" : ":" + port);
+        var playitAddress = NetworkStatusService.GetPlayitTunnelAddress();
+        _playitIp.Text = "Playit IP: " + (playitAddress ?? (PlayitAgentService.IsServiceRunning() ? "Waiting for tunnel" : "Not connected"));
     }
 
     private void HandleUnexpectedExit(ServerProfile profile, ServerRunner runner)
