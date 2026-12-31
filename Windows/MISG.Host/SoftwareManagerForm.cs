@@ -18,6 +18,7 @@ public sealed class SoftwareManagerForm : Form
 
     public SoftwareManagerForm(ProfileStore store, ServerProfile profile)
     {
+        ResponsiveLayout.Enable(this);
         _store = store;
         _profile = profile;
 
