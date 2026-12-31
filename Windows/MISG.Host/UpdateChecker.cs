@@ -21,7 +21,6 @@ internal static class UpdateChecker
     {
         Timer.Tick += async (_, _) => await CheckAsync();
         Timer.Start();
-        _ = CheckAsync();
     }
 
     private static async Task CheckAsync()
