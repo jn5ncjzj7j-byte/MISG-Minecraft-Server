@@ -88,7 +88,15 @@ public sealed class ServerPropertiesForm : Form
             var rowIndex = _grid.Rows.Add(item.Key, item.Value);
             var row = _grid.Rows[rowIndex];
             _rows[item.Key] = row;
-            if (item.Value.Equals("true", StringComparison.OrdinalIgnoreCase) || item.Value.Equals("false", StringComparison.OrdinalIgnoreCase))
+            if (item.Key.Equals("difficulty", StringComparison.OrdinalIgnoreCase))
+            {
+                var cell = new DataGridViewComboBoxCell { FlatStyle = FlatStyle.Flat };
+                cell.Items.AddRange("peaceful", "easy", "normal", "hard");
+                var difficulty = item.Value.Trim().ToLowerInvariant();
+                cell.Value = cell.Items.Contains(difficulty) ? difficulty : "normal";
+                row.Cells[1] = cell;
+            }
+            else if (item.Value.Equals("true", StringComparison.OrdinalIgnoreCase) || item.Value.Equals("false", StringComparison.OrdinalIgnoreCase))
             {
                 var cell = new DataGridViewComboBoxCell { FlatStyle = FlatStyle.Flat };
                 cell.Items.Add("true");
