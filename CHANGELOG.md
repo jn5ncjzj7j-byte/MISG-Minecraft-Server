@@ -5,6 +5,13 @@ All notable changes to MISG are documented here.
 ## [Unreleased]
 
 ### Added
+- Responsive UI scaling across MISG windows, including Setup, server management, settings, add-on managers, backups, and world tools.
+- Controls, spacing, and text scale with the window when users resize it.
+
+### Verification
+- Responsive layout code is committed; Windows resize behavior still requires runtime verification.
+
+### Added
 - Setup progress display with percentage and clearer installation stages.
 - Release changelog to track user-facing changes between versions.
 
