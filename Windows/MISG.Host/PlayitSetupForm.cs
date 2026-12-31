@@ -18,6 +18,7 @@ public sealed class PlayitSetupForm : Form
 
     public PlayitSetupForm()
     {
+        ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
         Text = "Playit Setup";
         Size = new Size(650, 430);
