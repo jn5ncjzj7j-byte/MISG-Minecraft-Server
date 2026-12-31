@@ -90,7 +90,7 @@ public sealed class ModrinthDownloaderForm : Form
         _search.BackColor = _surface;
         _search.ForeColor = Color.White;
         _search.BorderStyle = BorderStyle.FixedSingle;
-        _search.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SearchAsync(); } };
+        _search.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SearchAsync(false); } };
         searchRow.Controls.Add(_search, 0, 0);
         _searchButton.Text = "Search";
         _searchButton.Dock = DockStyle.Fill;
