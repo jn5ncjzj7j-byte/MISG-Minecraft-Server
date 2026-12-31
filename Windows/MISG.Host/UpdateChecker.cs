@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Reflection;
@@ -180,6 +181,7 @@ try {
             New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
             Copy-Item -LiteralPath $_.FullName -Destination $target -Force
         }
+        Start-Process -FilePath $Executable
         throw
     }
     Start-Process -FilePath $Executable
