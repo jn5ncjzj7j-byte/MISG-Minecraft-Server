@@ -5,6 +5,16 @@ All notable changes to MISG are documented here.
 ## [Unreleased]
 
 ### Added
+- Added Modrinth API search and version selection for Java resource packs and datapacks.
+- Apply Modrinth resource-pack CDN URLs and SHA-1 hashes directly to server.properties.
+- Install Modrinth datapack ZIP files into the selected world's datapacks folder.
+- Added searchable server.properties settings with boolean dropdowns and numeric/text value editing.
+- Default missing or blank Java white-list settings to false without overriding an explicit true setting.
+
+### Changed
+- Replaced manual URL/import-first resource-pack and datapack workflows with the Modrinth browser.
+
+### Added
 - Added separate Copy actions for the dashboard Local IP and Playit Tunnel Address.
 - Added multi-select Modrinth installation with one batch install action.
 - Added automatic installation of required Modrinth dependencies.
