@@ -5,6 +5,17 @@ All notable changes to MISG are documented here.
 ## [Unreleased]
 
 ### Added
+- Added automatic GitHub release checks every 60 seconds with an Update now prompt.
+- Added verified package download and a staged updater that replaces application files while preserving server data folders.
+
+### Changed
+- Reworked responsive resizing to preserve anchors and leave TableLayoutPanel and FlowLayoutPanel sizing to WinForms.
+- Added release-derived assembly versioning so the updater can compare installed and published versions.
+
+### Verification
+- Code committed on a feature branch; Windows update and resize behavior still require CI and hands-on verification.
+
+### Added
 - Responsive UI scaling across MISG windows, including Setup, server management, settings, add-on managers, backups, and world tools.
 - Controls, spacing, and text scale with the window when users resize it.
 
