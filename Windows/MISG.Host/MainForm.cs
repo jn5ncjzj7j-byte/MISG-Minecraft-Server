@@ -41,7 +41,6 @@ public sealed class MainForm : Form
 
     public MainForm(bool backgroundLaunch = false)
     {
-        ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
         _backgroundLaunch = backgroundLaunch;
         PortablePaths.Initialize();
