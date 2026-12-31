@@ -169,7 +169,7 @@ internal static class UpdateChecker
     private const string UpdateScript = """
 param([int]$ProcessId, [string]$Source, [string]$Destination, [string]$Executable, [string]$Work)
 $ErrorActionPreference = 'Stop'
-$logDirectory = Join-Path $env:LOCALAPPDATA 'MISG\\Logs'
+$logDirectory = Join-Path $env:LOCALAPPDATA 'MISG\Logs'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $logPath = Join-Path $logDirectory 'update.log'
 $backup = Join-Path $Work 'backup'
