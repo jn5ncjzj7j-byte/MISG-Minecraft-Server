@@ -142,7 +142,7 @@ internal static class UpdateChecker
     {
         version = new Version(0, 0, 0, 0);
         var value = tag.Trim();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(value, @"^[vV]?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"))
+        if (!System.Text.RegularExpressions.Regex.IsMatch(value, @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$"))
             return false;
         return Version.TryParse(value.TrimStart('v', 'V'), out version);
     }
