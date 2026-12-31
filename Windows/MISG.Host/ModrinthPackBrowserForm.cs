@@ -11,6 +11,9 @@ public sealed class ModrinthPackBrowserForm : Form
     private readonly bool _datapack;
     private readonly TextBox _search = new();
     private readonly Button _searchButton = new();
+    private readonly Button _previousPage = new();
+    private readonly Button _nextPage = new();
+    private int _page;
     private readonly ListBox _results = new();
     private readonly ComboBox _versions = new();
     private readonly Button _install = new();
@@ -72,9 +75,11 @@ public sealed class ModrinthPackBrowserForm : Form
         });
         root.Controls.Add(heading, 0, 0);
 
-        var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 4, 0, 4) };
+        var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Padding = new Padding(0, 4, 0, 4) };
         searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 126));
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
+        searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
         _search.Dock = DockStyle.Fill;
         _search.PlaceholderText = _datapack ? "Search datapacks..." : "Search resource packs...";
         _search.BackColor = _surface;
@@ -99,6 +104,16 @@ public sealed class ModrinthPackBrowserForm : Form
         _searchButton.FlatAppearance.BorderSize = 0;
         _searchButton.Click += async (_, _) => await SearchAsync();
         searchRow.Controls.Add(_searchButton, 1, 0);
+        _previousPage.Text = "‹";
+        _previousPage.Dock = DockStyle.Fill;
+        _previousPage.Enabled = false;
+        _previousPage.Click += async (_, _) => { if (_page > 0) { _page--; await SearchAsync(); } };
+        searchRow.Controls.Add(_previousPage, 2, 0);
+        _nextPage.Text = "›";
+        _nextPage.Dock = DockStyle.Fill;
+        _nextPage.Enabled = false;
+        _nextPage.Click += async (_, _) => { _page++; await SearchAsync(); };
+        searchRow.Controls.Add(_nextPage, 3, 0);
         root.Controls.Add(searchRow, 0, 1);
 
         var content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
@@ -163,9 +178,13 @@ public sealed class ModrinthPackBrowserForm : Form
         root.Controls.Add(bottom, 0, 3);
     }
 
-    private async Task SearchAsync()
+    private async Task SearchAsync(bool resetPage = true)
     {
+        if (resetPage)
+            _page = 0;
         _searchButton.Enabled = false;
+        _previousPage.Enabled = false;
+        _nextPage.Enabled = false;
         _results.Items.Clear();
         _versions.Items.Clear();
         _install.Enabled = false;
@@ -181,11 +200,12 @@ public sealed class ModrinthPackBrowserForm : Form
                 new[] { "versions:" + _profile.MinecraftVersion }
             });
             var url = "https://api.modrinth.com/v2/search?query=" + Uri.EscapeDataString(_search.Text.Trim()) +
-                      "&limit=50&facets=" + Uri.EscapeDataString(facets);
+                      "&limit=50&offset=" + (_page * 50) + "&facets=" + Uri.EscapeDataString(facets);
             using var response = await Client.GetAsync(url);
             response.EnsureSuccessStatusCode();
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            foreach (var hit in document.RootElement.GetProperty("hits").EnumerateArray())
+            var hits = document.RootElement.GetProperty("hits");
+            foreach (var hit in hits.EnumerateArray())
             {
                 var project = new PackProject(
                     hit.GetProperty("project_id").GetString() ?? "",
@@ -195,7 +215,9 @@ public sealed class ModrinthPackBrowserForm : Form
                 _projects.Add(project);
                 _results.Items.Add(project);
             }
-            _status.Text = _projects.Count == 0 ? "No compatible projects found." : "Found " + _projects.Count + " compatible projects.";
+            _status.Text = _projects.Count == 0 ? "No compatible projects found." : "Page " + (_page + 1) + " · Found " + _projects.Count + " compatible projects.";
+            _previousPage.Enabled = _page > 0;
+            _nextPage.Enabled = hits.GetArrayLength() == 50;
         }
         catch (Exception ex)
         {
