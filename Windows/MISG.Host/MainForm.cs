@@ -33,6 +33,7 @@ public sealed class MainForm : Form
 
     public MainForm(bool backgroundLaunch = false)
     {
+        MISG.Host.ResponsiveLayout.Enable(this);
         _backgroundLaunch = backgroundLaunch;
         PortablePaths.Initialize();
         _store = PortablePaths.HasSavedDestination ? new ProfileStore(PortablePaths.Root) : null!;
