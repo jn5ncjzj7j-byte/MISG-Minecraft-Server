@@ -20,7 +20,7 @@ public sealed class MultiServerMonitorForm : Form
         MISG.Host.ResponsiveLayout.Enable(this);
         Text = "MISG · Multi-server console";
         Size = new Size(920, 620);
-        MinimumSize = new Size(720, 460);
+        MinimumSize = new Size(920, 620);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
