@@ -22,6 +22,7 @@ public sealed class MainForm : Form
     private DateTime _lastScheduledRestartDate = DateTime.MinValue;
     private bool _scheduledRestartInProgress;
     private bool _scheduledBackupInProgress;
+    private DateTime _lastNetworkRefresh = DateTime.MinValue;
     private string? _scheduledBackupProfileId;
     private readonly Button _modsButton = new();
     private readonly Button _settingsButton = new();
@@ -776,7 +777,7 @@ public sealed class MainForm : Form
         UpdateNetworkInformation(profile);
         _deviceUsage.Text = running && _runners.TryGetValue(profile!.Id, out var activeRunner) ? activeRunner.GetMetricsSummary() : "Device Usage · —";
         _status.ForeColor = running ? Color.FromArgb(80, 210, 145) : Color.FromArgb(155, 165, 185);
-        _eula.Visible = profile?.Edition == "Java";
+        _eula.Visible = false;
         _eula.Checked = profile?.EulaAccepted == true;
         _console.ReadOnly = !running;
         if (running && _consoleInputStart == 0)
@@ -1171,8 +1172,18 @@ public sealed class MainForm : Form
 
     private void UpdateServerMetrics()
     {
+        if (DateTime.UtcNow - _lastNetworkRefresh >= TimeSpan.FromSeconds(5))
+        {
+            UpdateNetworkInformation(_profiles.SelectedItem as ServerProfile);
+            _lastNetworkRefresh = DateTime.UtcNow;
+        }
+
         if (_profiles.SelectedItem is not ServerProfile profile || !_runners.TryGetValue(profile.Id, out var runner) || !runner.IsRunning)
+        {
+            _deviceUsage.Text = "Device Usage  ·  —";
             return;
+        }
+
         runner.RequestMetrics();
         _deviceUsage.Text = "Device Usage  ·  " + runner.GetMetricsSummary();
     }
