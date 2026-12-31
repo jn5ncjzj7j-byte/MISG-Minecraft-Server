@@ -18,7 +18,7 @@ public static class NetworkStatusService
                     item.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
                 .SelectMany(item => item.GetIPProperties().UnicastAddresses)
                 .Where(item => item.Address.AddressFamily == AddressFamily.InterNetwork &&
-                    !item.Address.IsLoopback &&
+                    !IPAddress.IsLoopback(item.Address) &&
                     !item.Address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
                 .Select(item => item.Address.ToString())
                 .FirstOrDefault();
