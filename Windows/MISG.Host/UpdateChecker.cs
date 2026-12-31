@@ -15,6 +15,7 @@ internal static class UpdateChecker
     private static readonly HttpClient Client = CreateClient();
     private static readonly System.Windows.Forms.Timer Timer = new() { Interval = 60000 };
     private static bool _checking;
+    private static bool _backgroundErrorShown;
     private static string? _lastPromptedVersion;
 
     public static void Start()
@@ -34,6 +35,7 @@ internal static class UpdateChecker
             using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
             response.EnsureSuccessStatusCode();
             using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            _backgroundErrorShown = false;
             var root = release.RootElement;
             if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())
                 return;
@@ -53,7 +55,11 @@ internal static class UpdateChecker
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"MISG could not check or install the update.\n\n{ex.Message}", "MISG Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!_backgroundErrorShown)
+            {
+                _backgroundErrorShown = true;
+                MessageBox.Show($"MISG could not check or install the update.\n\n{ex.Message}", "MISG Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
         finally
         {
@@ -163,6 +169,9 @@ internal static class UpdateChecker
     private const string UpdateScript = """
 param([int]$ProcessId, [string]$Source, [string]$Destination, [string]$Executable, [string]$Work)
 $ErrorActionPreference = 'Stop'
+$logDirectory = Join-Path $env:LOCALAPPDATA 'MISG\\Logs'
+New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+$logPath = Join-Path $logDirectory 'update.log'
 $backup = Join-Path $Work 'backup'
 $created = [System.Collections.Generic.List[string]]::new()
 $protected = @('worlds', 'backups', 'logs', 'config', 'profiles', 'runtimes', 'downloads')
@@ -210,24 +219,30 @@ try {
 }
 catch {
     $failure = $_
-    foreach ($target in $created) {
-        Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
-    }
-    if (Test-Path -LiteralPath $backup) {
-        Get-ChildItem -LiteralPath $backup -File -Recurse | ForEach-Object {
-            $relative = $_.FullName.Substring($backup.Length).TrimStart([IO.Path]::DirectorySeparatorChar)
-            $target = Join-Path $Destination $relative
-            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-            Copy-WithRetry $_.FullName $target
+    "Update failed: $($failure.Exception.Message)" | Out-File -LiteralPath $logPath -Append -Encoding utf8
+    try {
+        foreach ($target in $created) {
+            Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
         }
+        if (Test-Path -LiteralPath $backup) {
+            Get-ChildItem -LiteralPath $backup -File -Recurse | ForEach-Object {
+                $relative = $_.FullName.Substring($backup.Length).TrimStart([IO.Path]::DirectorySeparatorChar)
+                $target = Join-Path $Destination $relative
+                New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+                Copy-WithRetry $_.FullName $target
+            }
+        }
+        "Rollback completed." | Out-File -LiteralPath $logPath -Append -Encoding utf8
+    }
+    catch {
+        "Rollback failed: $($_.Exception.Message)" | Out-File -LiteralPath $logPath -Append -Encoding utf8
     }
     try {
         Start-Process -FilePath $Executable -ErrorAction Stop
     }
     catch {
-        "Rollback relaunch failed: $($_.Exception.Message)" | Out-File -LiteralPath (Join-Path $Work 'update.log') -Append -Encoding utf8
+        "Rollback relaunch failed: $($_.Exception.Message)" | Out-File -LiteralPath $logPath -Append -Encoding utf8
     }
-    "Update failed: $($failure.Exception.Message)" | Out-File -LiteralPath (Join-Path $Work 'update.log') -Append -Encoding utf8
     exit 1
 }
 finally {
