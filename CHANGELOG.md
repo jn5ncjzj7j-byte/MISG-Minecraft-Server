@@ -4,6 +4,12 @@ All notable changes to MISG are documented here.
 
 ## [Unreleased]
 
+### Changed
+- Load Modrinth project icons only when their result rows are drawn, instead of downloading every result icon immediately.
+- Keep icon images in temporary memory only; do not write icon files or an icon cache to the USB/server storage.
+- Limit concurrent icon requests and skip unusually large icon responses.
+
+
 ### Added
 - Automatic GitHub stable-release checks every 60 seconds with an Update now prompt.
 - Verified release-package download using the published SHA-256 checksum.
