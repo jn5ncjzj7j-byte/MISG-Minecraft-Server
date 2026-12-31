@@ -13,6 +13,7 @@ public sealed class ConfigPresetForm : Form
 
     public ConfigPresetForm(ServerProfile profile, string serverDirectory, string root)
     {
+        ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
         _profile = profile;
         _serverDirectory = serverDirectory;
