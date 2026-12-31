@@ -10,6 +10,7 @@ public sealed class DatapackManagerForm : Form
 
     public DatapackManagerForm(ServerProfile profile, string serverDirectory)
     {
+        ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
         if (!profile.Edition.Equals("Java", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("This datapack manager currently supports Java servers.");
