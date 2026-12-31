@@ -183,10 +183,22 @@ public sealed class MainForm : Form
         _localIp.AutoSize = true;
         _localIp.Location = new Point(105, 54);
         summary.Controls.Add(_localIp);
+        var copyLocalIp = MakeButton("Copy", Color.FromArgb(55, 62, 78), Color.White);
+        copyLocalIp.Size = new Size(72, 27);
+        copyLocalIp.Location = new Point(560, 48);
+        copyLocalIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
+        summary.Controls.Add(copyLocalIp);
         _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
         _playitIp.AutoSize = true;
         _playitIp.Location = new Point(20, 82);
         summary.Controls.Add(_playitIp);
+        var copyPlayitIp = MakeButton("Copy", Color.FromArgb(55, 62, 78), Color.White);
+        copyPlayitIp.Size = new Size(72, 27);
+        copyPlayitIp.Location = new Point(560, 76);
+        copyPlayitIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
+        summary.Controls.Add(copyPlayitIp);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
         _eula.AutoSize = true;
@@ -1196,6 +1208,31 @@ public sealed class MainForm : Form
             : "Local IP: " + localAddress + (port is null ? "" : ":" + port);
         var playitAddress = NetworkStatusService.GetPlayitTunnelAddress();
         _playitIp.Text = "Playit IP: " + (playitAddress ?? (PlayitAgentService.IsServiceRunning() ? "Waiting for tunnel" : "Not connected"));
+    }
+
+    private void CopyNetworkValue(string label, string prefix, string displayName)
+    {
+        var value = label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? label[prefix.Length..].Trim()
+            : "";
+        if (string.IsNullOrWhiteSpace(value) ||
+            value.Equals("unavailable", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Waiting for tunnel", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Not connected", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, displayName + " is not available yet.", "Nothing to copy", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(value);
+            AppendConsole(displayName + " copied to clipboard.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not copy the address: " + ex.Message, "Clipboard unavailable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void HandleUnexpectedExit(ServerProfile profile, ServerRunner runner)
