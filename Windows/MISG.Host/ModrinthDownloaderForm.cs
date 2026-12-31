@@ -62,7 +62,7 @@ public sealed class ModrinthDownloaderForm : Form
 
         var header = new Panel { Dock = DockStyle.Fill, BackColor = BackColor };
         header.Controls.Add(new Label { Text = _plugins ? "Plugin Browser" : "Mod Browser", Font = new Font("Segoe UI", 23, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(0, 2) });
-        header.Controls.Add(new Label { Text = $"Discover projects for Minecraft {_profile.MinecraftVersion} · {(_plugins ? "Paper-compatible" : Loader)} · Powered by Modrinth", Font = new Font("Segoe UI", 10), ForeColor = _muted, AutoSize = true, Location = new Point(2, 43) });
+        header.Controls.Add(new Label { Text = $"Discover projects for Minecraft {_profile.MinecraftVersion} · {(_plugins ? "Paper-compatible" : Loader)} · Ctrl/Shift-click to select multiple", Font = new Font("Segoe UI", 10), ForeColor = _muted, AutoSize = true, Location = new Point(2, 43) });
         _updatesButton.Text = "Check installed updates";
         _updatesButton.Location = new Point(820, 14);
         _updatesButton.Size = new Size(250, 38);
@@ -320,6 +320,8 @@ public sealed class ModrinthDownloaderForm : Form
             using var response = await Client.GetAsync(url);
             response.EnsureSuccessStatusCode();
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (_results.SelectedItems.Count != 1 || !ReferenceEquals(_results.SelectedItem, project))
+                return;
             foreach (var version in document.RootElement.EnumerateArray())
             {
                 var files = version.GetProperty("files");
