@@ -4,6 +4,11 @@ All notable changes to MISG are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- Reworked the Minecraft server setup window so its form fields, version search, progress indicator, and install controls fit the available client area.
+- Added automatic scrolling as a fallback when other MISG windows contain controls outside the visible area, keeping clipped actions reachable.
+
+
 ### Added
 - Automatic GitHub stable-release checks every 60 seconds with an Update now prompt.
 - Verified release-package download using the published SHA-256 checksum.

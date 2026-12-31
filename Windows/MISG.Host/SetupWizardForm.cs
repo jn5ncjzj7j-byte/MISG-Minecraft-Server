@@ -76,14 +76,14 @@ public sealed class SetupWizardForm : Form
             Text = "MISG downloads supported server software and stores everything in your selected folder or USB drive.",
             ForeColor = Color.FromArgb(165, 175, 195),
             AutoSize = false,
-            Size = new Size(720, 38),
+            Size = new Size(ClientSize.Width - 130, 38),
             Location = new Point(103, 65)
         });
 
         var content = new Panel
         {
-            Location = new Point(28, 120),
-            Size = new Size(788, 440),
+            Location = new Point(28, 105),
+            Size = new Size(ClientSize.Width - 56, 390),
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
             BackColor = _panel
         };
@@ -169,14 +169,14 @@ public sealed class SetupWizardForm : Form
         _eula.Text = "I have read and agree to the Minecraft End User License Agreement.";
         _eula.ForeColor = Color.FromArgb(210, 220, 235);
         _eula.AutoSize = true;
-        _eula.Location = new Point(22, 290);
+        _eula.Location = new Point(22, 270);
         _eula.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _eula.Checked = false;
         content.Controls.Add(_eula);
 
         _destination.Text = "Storage: " + PortablePaths.Root;
         _destination.ForeColor = Color.FromArgb(155, 175, 200);
-        _destination.Location = new Point(22, 340);
+        _destination.Location = new Point(22, 315);
         _destination.Size = new Size(630, 36);
         _destination.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         content.Controls.Add(_destination);
@@ -184,20 +184,20 @@ public sealed class SetupWizardForm : Form
         _status.Text = "Loading the official Minecraft version list...";
         _status.ForeColor = Color.FromArgb(175, 185, 205);
         _status.AutoSize = true;
-        _status.Location = new Point(28, 575);
+        _status.Location = new Point(28, 505);
         _status.AutoSize = false;
-        _status.Size = new Size(788, 24);
+        _status.Size = new Size(ClientSize.Width - 56, 24);
         _status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         Controls.Add(_status);
 
-        _progress.Location = new Point(28, 605);
-        _progress.Size = new Size(788, 12);
+        _progress.Location = new Point(28, 535);
+        _progress.Size = new Size(ClientSize.Width - 56, 12);
         _progress.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _progress.Style = ProgressBarStyle.Continuous;
         Controls.Add(_progress);
 
         _install.Text = "Download and install";
-        _install.Location = new Point(606, 638);
+        _install.Location = new Point(ClientSize.Width - 238, 565);
         _install.Size = new Size(210, 46);
         _install.Anchor = AnchorStyles.Right | AnchorStyles.Bottom;
         _install.BackColor = _accent;
@@ -208,11 +208,12 @@ public sealed class SetupWizardForm : Form
         _install.Click += async (_, _) => await InstallAsync();
         Controls.Add(_install);
 
-        var cancel = MakeButton("Cancel", 28, 638, 120, 46, Color.FromArgb(55, 62, 78));
+        var cancel = MakeButton("Cancel", 28, 565, 120, 46, Color.FromArgb(55, 62, 78));
         cancel.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
         cancel.DialogResult = DialogResult.Cancel;
         Controls.Add(cancel);
         CancelButton = cancel;
+        ResizeContentLayout(content);
     }
 
     private void ResizeContentLayout(Panel content)
