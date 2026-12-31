@@ -233,6 +233,7 @@ public sealed class ModrinthDownloaderForm : Form
         _searchButton.Enabled = false;
         _previousPage.Enabled = false;
         _nextPage.Enabled = false;
+        _status.ForeColor = _muted;
         _status.Text = "Searching Modrinth...";
         _results.Items.Clear();
         _versions.Items.Clear();
@@ -440,8 +441,8 @@ public sealed class ModrinthDownloaderForm : Form
             if (resolution.Files.Count == 0)
             {
                 _progress.Value = 100;
+                _status.ForeColor = Color.FromArgb(116, 235, 158);
                 _status.Text = "All selected mods and required dependencies are already installed.";
-                MessageBox.Show(this, _status.Text, "Nothing to install", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -531,8 +532,8 @@ public sealed class ModrinthDownloaderForm : Form
             RefreshInstalledProjects();
             _results.Invalidate();
             _progress.Value = 100;
+            _status.ForeColor = Color.FromArgb(116, 235, 158);
             _status.Text = "Installed " + resolution.Files.Count + " add-on(s), including required dependencies. Restart the server to load them.";
-            MessageBox.Show(this, _status.Text, "Installation complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
