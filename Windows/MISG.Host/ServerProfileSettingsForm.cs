@@ -6,7 +6,7 @@ namespace MISG.Host;
 public sealed class ServerProfileSettingsForm : Form
 {
     private const int MinimumRamMb = 512;
-    private const int MaximumRamMb = 65536;
+    private const int MaximumRamMb = 1048576;
     private readonly ServerProfile _profile;
     private readonly NumericUpDown _minRam = new();
     private readonly NumericUpDown _maxRam = new();
@@ -15,6 +15,7 @@ public sealed class ServerProfileSettingsForm : Form
     private readonly Label _minRamLabel = new();
     private readonly Label _maxRamLabel = new();
     private readonly Label _deviceMemory = new();
+    private string _displayedUnit = "MB";
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     private struct MemoryStatus
@@ -101,7 +102,7 @@ public sealed class ServerProfileSettingsForm : Form
         Controls.Add(_jvmArgs);
         Controls.Add(new Label
         {
-            Text = "Separate arguments with spaces. Maximum supported by MISG is 64 GB.",
+            Text = "Separate arguments with spaces. Maximum supported by MISG is 1 TB.",
             Location = new Point(20, 253),
             AutoSize = true,
             ForeColor = Color.FromArgb(160, 170, 190)
@@ -121,7 +122,7 @@ public sealed class ServerProfileSettingsForm : Form
             }
             if (maxMb > MaximumRamMb)
             {
-                MessageBox.Show(this, "Maximum RAM cannot exceed 64 GB.", "Invalid RAM settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Maximum RAM cannot exceed 1 TB.", "Invalid RAM settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             _profile.MinRamMb = minMb;
@@ -154,9 +155,16 @@ public sealed class ServerProfileSettingsForm : Form
     private void UpdateRamDisplay()
     {
         var unit = _ramUnit.SelectedItem?.ToString() ?? "GB";
+        var oldMultiplier = _displayedUnit switch
+        {
+            "TB" => 1024m * 1024m,
+            "GB" => 1024m,
+            _ => 1m
+        };
+        var minMb = decimal.ToInt32(decimal.Ceiling(_minRam.Value * oldMultiplier));
+        var maxMb = decimal.ToInt32(decimal.Ceiling(_maxRam.Value * oldMultiplier));
         var multiplier = GetUnitMultiplier();
-        var minMb = (int)_minRam.Value;
-        var maxMb = (int)_maxRam.Value;
+        _displayedUnit = unit;
         _minRam.DecimalPlaces = unit == "MB" ? 0 : unit == "GB" ? 2 : 5;
         _maxRam.DecimalPlaces = _minRam.DecimalPlaces;
         _minRam.Minimum = MinimumRamMb / multiplier;
