@@ -31,6 +31,7 @@ public sealed class MainForm : Form
     private readonly NotifyIcon _trayIcon = new();
     private readonly System.Windows.Forms.Timer _automationTimer = new();
     private bool _autoStartAttempted;
+    private bool _autoStartCheckInProgress;
     private bool _backgroundLaunch;
     private readonly System.Windows.Forms.Timer _refreshTimer = new();
     private readonly CheckBox _eula = new();
@@ -377,66 +378,52 @@ public sealed class MainForm : Form
         MessageBox.Show(this, profile.Name + " is now the only automatic server. Selecting another version will replace this one.", "Automatic server selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
-    private void CheckAutomaticServer()
+    private async void CheckAutomaticServer()
     {
+        if (_autoStartCheckInProgress || _autoStartAttempted || !PortablePaths.HasSavedDestination)
+            return;
+
+        _autoStartCheckInProgress = true;
         try
         {
-            var connectedRoot = FindConnectedMisgRoot();
-            if (connectedRoot is null)
-            {
-                _autoStartAttempted = false;
+            if (!Directory.Exists(PortablePaths.Root))
                 return;
-            }
-
-            if (!string.Equals(Path.GetFullPath(PortablePaths.Root), Path.GetFullPath(connectedRoot), StringComparison.OrdinalIgnoreCase))
-            {
-                PortablePaths.SetRoot(connectedRoot);
-                _store = new ProfileStore(PortablePaths.Root);
-                RefreshProfiles();
-                _autoStartAttempted = false;
-            }
 
             var settings = AutomationSettings.Load(PortablePaths.Root);
-            if (!settings.Enabled || string.IsNullOrWhiteSpace(settings.AutomaticServerId) || _autoStartAttempted)
+            if (!settings.Enabled || string.IsNullOrWhiteSpace(settings.AutomaticServerId))
                 return;
 
             var profile = _store.Load().FirstOrDefault(item => item.Id == settings.AutomaticServerId);
             if (profile is null)
+            {
+                AppendConsole("Automatic server was not found in the selected storage folder.");
+                _autoStartAttempted = true;
                 return;
+            }
+
             if (IsRunning(profile))
             {
                 _autoStartAttempted = true;
                 return;
             }
 
-            _autoStartAttempted = true;
+            var selected = _profiles.Items.Cast<ServerProfile>().FirstOrDefault(item => item.Id == profile.Id);
+            if (selected is null)
+                RefreshProfiles();
             _profiles.SelectedItem = _profiles.Items.Cast<ServerProfile>().FirstOrDefault(item => item.Id == profile.Id);
-            StartServer();
+            _autoStartAttempted = true;
+            AppendConsole("Automatically starting server: " + profile.Name + ".");
+            await StartServerAsync(profile);
         }
         catch (Exception ex)
         {
+            _autoStartAttempted = true;
             AppendConsole("Automatic startup check: " + ex.Message);
         }
-    }
-
-    private static string? FindConnectedMisgRoot()
-    {
-        foreach (var drive in DriveInfo.GetDrives())
+        finally
         {
-            try
-            {
-                if (!drive.IsReady)
-                    continue;
-                var candidate = Path.Combine(drive.RootDirectory.FullName, "MISG");
-                if (File.Exists(Path.Combine(candidate, "MISG-PORTABLE.ID")) &&
-                    File.Exists(Path.Combine(candidate, "MISG.Host.exe")))
-                    return candidate;
-            }
-            catch
-            {
-            }
+            _autoStartCheckInProgress = false;
         }
-        return null;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
