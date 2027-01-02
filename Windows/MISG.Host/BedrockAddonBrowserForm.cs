@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Drawing;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -25,6 +26,8 @@ public sealed class BedrockAddonBrowserForm : Form
     private int _page = 1;
     private bool _loading;
     private bool _hasNextPage;
+    private readonly Dictionary<string, Bitmap> _icons = new();
+    private readonly HashSet<string> _iconLoads = new(StringComparer.OrdinalIgnoreCase);
 
     public BedrockAddonBrowserForm(ServerProfile profile, string serverDirectory)
     {
@@ -40,6 +43,7 @@ public sealed class BedrockAddonBrowserForm : Form
         Font = new Font("Segoe UI", 10);
         BuildLayout();
         Shown += async (_, _) => await SearchAsync();
+        FormClosed += (_, _) => { foreach (var icon in _icons.Values) icon.Dispose(); _icons.Clear(); };
     }
 
     private static HttpClient CreateClient()
@@ -98,7 +102,11 @@ public sealed class BedrockAddonBrowserForm : Form
         _results.ForeColor = Color.White;
         _results.BorderStyle = BorderStyle.None;
         _results.Font = new Font("Segoe UI", 10);
+        _results.DrawMode = DrawMode.OwnerDrawFixed;
+        _results.ItemHeight = 84;
         _results.IntegralHeight = false;
+        _results.DrawItem += DrawAddon;
+        _results.MouseDown += ResultsMouseDown;
         _results.SelectedIndexChanged += async (_, _) => await LoadSelectedDetailsAsync();
         split.Panel1.Controls.Add(_results);
 
@@ -216,6 +224,52 @@ public sealed class BedrockAddonBrowserForm : Form
         }
     }
 
+    private void DrawAddon(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= _results.Items.Count) return;
+        var item = (McpedlSearchItem)_results.Items[e.Index]!;
+        using var background = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Color.FromArgb(55, 62, 88) : Color.FromArgb(24, 30, 42));
+        e.Graphics.FillRectangle(background, e.Bounds);
+        var iconRect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 8, 64, 64);
+        using var placeholder = new SolidBrush(Color.FromArgb(48, 56, 75));
+        e.Graphics.FillRectangle(placeholder, iconRect);
+        if (_icons.TryGetValue(item.Id, out var icon)) e.Graphics.DrawImage(icon, iconRect);
+        else { RequestIcon(item); using var brush = new SolidBrush(Color.White); using var font = new Font("Segoe UI", 21, FontStyle.Bold); e.Graphics.DrawString(item.Name.Length == 0 ? "B" : item.Name[..1].ToUpperInvariant(), font, brush, iconRect.X + 18, iconRect.Y + 12); }
+        using var titleFont = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        using var bodyFont = new Font("Segoe UI", 8.5f);
+        using var titleBrush = new SolidBrush(Color.White);
+        using var bodyBrush = new SolidBrush(Color.FromArgb(155, 166, 188));
+        e.Graphics.DrawString(item.Name, titleFont, titleBrush, e.Bounds.X + 82, e.Bounds.Y + 10);
+        e.Graphics.DrawString(item.Rating, bodyFont, bodyBrush, e.Bounds.X + 82, e.Bounds.Y + 42);
+        e.Graphics.DrawString("MCPEDL", bodyFont, bodyBrush, e.Bounds.X + 82, e.Bounds.Y + 62);
+        e.DrawFocusRectangle();
+    }
+
+    private async void RequestIcon(McpedlSearchItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Image) || !_iconLoads.Add(item.Id)) return;
+        try {
+            var imageUrl = item.Image.StartsWith("//", StringComparison.Ordinal) ? "https:" + item.Image : item.Image;
+            if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+            var bytes = await Client.GetByteArrayAsync(uri);
+            using var stream = new MemoryStream(bytes); using var image = Image.FromStream(stream);
+            var bitmap = new Bitmap(image, new Size(64, 64));
+            if (IsDisposed) { bitmap.Dispose(); return; }
+            _icons[item.Id] = bitmap;
+            if (_results.IsHandleCreated) _results.BeginInvoke(() => _results.Invalidate());
+        } catch { }
+    }
+
+    private void ResultsMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Right) return;
+        var index = _results.IndexFromPoint(e.Location);
+        if (index < 0 || _results.Items[index] is not McpedlSearchItem item) return;
+        _results.SelectedIndex = index;
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Open description page", null, (_, _) => Process.Start(new ProcessStartInfo("https://mcpedl.org/" + Uri.EscapeDataString(item.Id) + "/") { UseShellExecute = true }));
+        menu.Show(_results, e.Location);
+    }
     private async Task LoadSelectedDetailsAsync()
     {
         if (_results.SelectedItem is not McpedlSearchItem selected || _loading)
