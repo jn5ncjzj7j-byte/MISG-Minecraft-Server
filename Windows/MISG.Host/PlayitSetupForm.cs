@@ -49,7 +49,7 @@ public sealed class PlayitSetupForm : Form
         Controls.Add(card);
         card.Controls.Add(new Label { Text = "Playit background service", Font = new Font("Segoe UI", 15, FontStyle.Bold), AutoSize = true, Location = new Point(20, 18) });
         card.Controls.Add(new Label { Text = "MISG downloads the official signed Windows installer, verifies its SHA-256, and installs the playitd Windows service. Windows will ask for administrator approval. The service runs in the background; the tray app lets you sign in and manage tunnels.", ForeColor = Color.FromArgb(185, 195, 212), Location = new Point(22, 58), Size = new Size(530, 105) });
-        _setup.Text = "Install service and connect";
+        _setup.Text = PlayitAgentService.FindInstalledAgentPath() is not null ? "Connect to Playit" : "Install service and connect";
         _setup.Location = new Point(28, 322);
         _setup.Size = new Size(245, 46);
         _setup.BackColor = _accent;
@@ -84,30 +84,36 @@ public sealed class PlayitSetupForm : Form
             Directory.CreateDirectory(temporaryDirectory);
             Directory.CreateDirectory(Path.GetDirectoryName(AgentPath)!);
 
-            _status.Text = "Checking the latest official Playit release...";
-            using var releaseResponse = await Client.GetAsync(ReleaseApi);
-            releaseResponse.EnsureSuccessStatusCode();
-            using var release = JsonDocument.Parse(await releaseResponse.Content.ReadAsStringAsync());
-            var assets = release.RootElement.GetProperty("assets");
-            var installerAsset = FindAsset(assets, InstallerAssetName);
-            var guiAsset = FindAsset(assets, GuiAssetName);
-
-            if (!PlayitAgentService.IsServiceInstalled())
+            var installedAgentPath = PlayitAgentService.FindInstalledAgentPath();
+            JsonElement installerAsset = default;
+            JsonElement guiAsset = default;
+            if (!PlayitAgentService.IsServiceInstalled() || installedAgentPath is null)
             {
-                var installerPath = Path.Combine(temporaryDirectory, InstallerAssetName);
-                _status.Text = "Downloading the official Playit service installer...";
-                await DownloadAndVerifyAsync(installerAsset, installerPath);
-                _status.Text = "Waiting for Windows administrator approval...";
-                using var installer = Process.Start(new ProcessStartInfo
+                _status.Text = "Checking the latest official Playit release...";
+                using var releaseResponse = await Client.GetAsync(ReleaseApi);
+                releaseResponse.EnsureSuccessStatusCode();
+                using var release = JsonDocument.Parse(await releaseResponse.Content.ReadAsStringAsync());
+                var assets = release.RootElement.GetProperty("assets");
+                installerAsset = FindAsset(assets, InstallerAssetName);
+                guiAsset = FindAsset(assets, GuiAssetName);
+
+                if (!PlayitAgentService.IsServiceInstalled())
                 {
-                    FileName = "msiexec.exe",
-                    Arguments = $"/i \"{installerPath}\" /passive /norestart",
-                    Verb = "runas",
-                    UseShellExecute = true
-                }) ?? throw new InvalidOperationException("Windows could not start the Playit installer.");
-                await installer.WaitForExitAsync();
-                if (installer.ExitCode != 0 && installer.ExitCode != 3010)
-                    throw new InvalidOperationException("The Playit installer exited with code " + installer.ExitCode + ".");
+                    var installerPath = Path.Combine(temporaryDirectory, InstallerAssetName);
+                    _status.Text = "Downloading the official Playit service installer...";
+                    await DownloadAndVerifyAsync(installerAsset, installerPath);
+                    _status.Text = "Waiting for Windows administrator approval...";
+                    using var installer = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "msiexec.exe",
+                        Arguments = $"/i \"{installerPath}\" /passive /norestart",
+                        Verb = "runas",
+                        UseShellExecute = true
+                    }) ?? throw new InvalidOperationException("Windows could not start the Playit installer.");
+                    await installer.WaitForExitAsync();
+                    if (installer.ExitCode != 0 && installer.ExitCode != 3010)
+                        throw new InvalidOperationException("The Playit installer exited with code " + installer.ExitCode + ".");
+                }
             }
 
             _status.Text = "Checking the Playit background service...";
@@ -117,10 +123,13 @@ public sealed class PlayitSetupForm : Form
             if (!PlayitAgentService.EnsureServiceRunning())
                 throw new InvalidOperationException("The Playit background service is installed but could not be started. Check Windows Services and permissions.");
 
-            var guiTemporary = Path.Combine(temporaryDirectory, GuiAssetName);
-            _status.Text = "Downloading the official Playit tray app...";
-            await DownloadAndVerifyAsync(guiAsset, guiTemporary);
-            File.Move(guiTemporary, AgentPath, true);
+            if (installedAgentPath is null)
+            {
+                var guiTemporary = Path.Combine(temporaryDirectory, GuiAssetName);
+                _status.Text = "Downloading the official Playit tray app...";
+                await DownloadAndVerifyAsync(guiAsset, guiTemporary);
+                File.Move(guiTemporary, AgentPath, true);
+            }
 
             _status.Text = "Opening Playit setup...";
             if (!PlayitAgentService.ConnectIfInstalled())

@@ -35,7 +35,7 @@ public sealed class BedrockAddonBrowserForm : Form
         ResponsiveLayout.Enable(this);
         _profile = profile;
         _serverDirectory = serverDirectory;
-        Text = "Bedrock Add-ons & Resource Packs";
+        Text = "Bedrock Add-on Library";
         Size = new Size(1120, 760);
         MinimumSize = new Size(860, 620);
         StartPosition = FormStartPosition.CenterParent;
@@ -65,8 +65,8 @@ public sealed class BedrockAddonBrowserForm : Form
         Controls.Add(root);
 
         var header = new Panel { Dock = DockStyle.Fill };
-        header.Controls.Add(new Label { Text = "Bedrock Add-ons & Resource Packs", Font = new Font("Segoe UI", 21, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(0, 0) });
-        header.Controls.Add(new Label { Text = $"Search MCPEDL content for Bedrock · Server: {_profile.Name} · Select multiple files to install", Font = new Font("Segoe UI", 9.5f), ForeColor = Color.FromArgb(155, 166, 188), AutoSize = true, Location = new Point(2, 42) });
+        header.Controls.Add(new Label { Text = "Bedrock Add-on Library", Font = new Font("Segoe UI", 21, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(0, 0) });
+        header.Controls.Add(new Label { Text = $"Browse Bedrock add-ons and packs · Server: {_profile.Name} · Choose an add-on, then select its pack files", Font = new Font("Segoe UI", 9.5f), ForeColor = Color.FromArgb(155, 166, 188), AutoSize = true, Location = new Point(2, 42) });
         root.Controls.Add(header, 0, 0);
 
         var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Padding = new Padding(0, 5, 0, 5) };
@@ -82,7 +82,7 @@ public sealed class BedrockAddonBrowserForm : Form
         _search.Font = new Font("Segoe UI", 11);
         _search.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; _page = 1; await SearchAsync(); } };
         searchRow.Controls.Add(_search, 0, 0);
-        StyleButton(_searchButton, "Search", Color.FromArgb(105, 92, 255));
+        StyleButton(_searchButton, "Search", Color.FromArgb(36, 166, 126));
         _searchButton.Click += async (_, _) => { _page = 1; await SearchAsync(); };
         searchRow.Controls.Add(_searchButton, 1, 0);
         StyleButton(_previous, "‹", Color.FromArgb(55, 62, 78));
@@ -144,7 +144,7 @@ public sealed class BedrockAddonBrowserForm : Form
         _pageLabel.TextAlign = ContentAlignment.MiddleLeft;
         bottom.Controls.Add(_pageLabel, 0, 0);
         var install = new Button();
-        StyleButton(install, "Install selected packs", Color.FromArgb(105, 92, 255));
+        StyleButton(install, "Install selected packs", Color.FromArgb(36, 166, 126));
         install.Click += async (_, _) => await InstallSelectedAsync();
         bottom.Controls.Add(install, 1, 0);
         _progress.Dock = DockStyle.Fill;
@@ -185,19 +185,28 @@ public sealed class BedrockAddonBrowserForm : Form
             var html = await response.Content.ReadAsStringAsync();
             var parser = new HtmlParser();
             var document = await parser.ParseDocumentAsync(html);
-            var results = document.QuerySelectorAll(".entries .g-grid .g-block article section")
-                .Select(section =>
+            var results = document.QuerySelectorAll(".entries article, .g-grid article, article")
+                .Select(article =>
                 {
-                    var link = section.QuerySelector("h2 a") ?? section.QuerySelector("a");
+                    var link = article.QuerySelector("h2 a, h3 a, .entry-title a, a[href]");
                     var href = link?.GetAttribute("href") ?? "";
-                    var id = href.TrimEnd('/').Split('/').LastOrDefault() ?? "";
-                    return new McpedlSearchItem(
-                        link?.TextContent.Trim() ?? "",
-                        id,
-                        section.QuerySelector("img")?.GetAttribute("src") ?? "",
-                        section.QuerySelector(".rating-wrapper span")?.TextContent.Trim() ?? "");
+                    if (!Uri.TryCreate(uri, href, out var itemUri) ||
+                        itemUri.Scheme != Uri.UriSchemeHttps ||
+                        !itemUri.Host.EndsWith("mcpedl.org", StringComparison.OrdinalIgnoreCase))
+                        return null;
+                    var id = itemUri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? "";
+                    var name = Regex.Replace(link?.TextContent ?? "", @"\s+", " ").Trim();
+                    if (id.Length == 0 || name.Length == 0)
+                        return null;
+                    var image = article.QuerySelector("img")?.GetAttribute("data-src")
+                        ?? article.QuerySelector("img")?.GetAttribute("src") ?? "";
+                    var rating = article.QuerySelector(".rating-wrapper span, .rating span, .rating")?.TextContent.Trim() ?? "";
+                    return new McpedlSearchItem(name, id, image, rating);
                 })
-                .Where(item => item.Id.Length > 0 && item.Name.Length > 0)
+                .Where(item => item is not null)
+                .Cast<McpedlSearchItem>()
+                .GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
                 .ToList();
             _results.BeginUpdate();
             _results.Items.Clear();

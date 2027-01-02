@@ -10,7 +10,8 @@ public static class ResumableHttpDownloader
         string url,
         string destination,
         Action<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<int>? percentProgress = null)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidDataException("The download URL must use HTTPS.");
@@ -87,7 +88,16 @@ public static class ResumableHttpDownloader
                     81920,
                     FileOptions.Asynchronous | FileOptions.SequentialScan))
                 {
-                    await input.CopyToAsync(output, cancellationToken);
+                    var buffer = new byte[81920];
+                    long transferred = offset;
+                    int read;
+                    while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                    {
+                        await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                        transferred += read;
+                        if (expectedLength is long totalLength && totalLength > 0)
+                            percentProgress?.Invoke((int)Math.Clamp(transferred * 100 / totalLength, 0, 100));
+                    }
                     await output.FlushAsync(cancellationToken);
                 }
 
@@ -97,6 +107,7 @@ public static class ResumableHttpDownloader
 
                 File.Move(partial, fullDestination, true);
                 DeleteIfExists(marker);
+                percentProgress?.Invoke(100);
                 progress?.Invoke("Download completed.");
                 return fullDestination;
             }

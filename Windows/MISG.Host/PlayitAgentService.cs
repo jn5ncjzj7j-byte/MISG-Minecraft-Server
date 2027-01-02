@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Microsoft.Win32;
 
 namespace MISG.Host;
 
@@ -34,7 +35,6 @@ public static class PlayitAgentService
     {
         if (!IsServiceInstalled())
             return false;
-
         if (IsServiceRunning())
             return true;
 
@@ -56,8 +56,109 @@ public static class PlayitAgentService
                 return true;
             Thread.Sleep(500);
         }
-
         return false;
+    }
+
+    public static string? FindInstalledAgentPath()
+    {
+        var candidates = new List<string>();
+        var portableDirectory = Path.Combine(PortablePaths.Root, "tools", "playit");
+        candidates.AddRange(new[]
+        {
+            Path.Combine(portableDirectory, "playit-gui.exe"),
+            Path.Combine(portableDirectory, "playit.exe"),
+            Path.Combine(portableDirectory, "playit-windows-x86_64.exe")
+        });
+
+        foreach (var programFiles in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        }.Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var bin = Path.Combine(programFiles, "playit_gg", "bin");
+            candidates.AddRange(new[]
+            {
+                Path.Combine(bin, "playit-gui.exe"),
+                Path.Combine(bin, "playit.exe"),
+                Path.Combine(bin, "playit-windows-x86_64.exe"),
+                Path.Combine(programFiles, "playit_gg", "playit-gui.exe"),
+                Path.Combine(programFiles, "playit_gg", "playit.exe")
+            });
+        }
+
+        candidates.AddRange(GetRegistryInstallPaths());
+        foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+            if (File.Exists(candidate))
+                return Path.GetFullPath(candidate);
+
+        foreach (var processName in new[] { "playit-gui", "playit" })
+        {
+            foreach (var process in Process.GetProcessesByName(processName))
+            {
+                try
+                {
+                    var path = process.MainModule?.FileName;
+                    if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                        return Path.GetFullPath(path);
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+        }
+        return null;
+    }
+
+    private static IEnumerable<string> GetRegistryInstallPaths()
+    {
+        var keys = new[]
+        {
+            (RegistryHive.LocalMachine, RegistryView.Registry64),
+            (RegistryHive.LocalMachine, RegistryView.Registry32),
+            (RegistryHive.CurrentUser, RegistryView.Registry64),
+            (RegistryHive.CurrentUser, RegistryView.Registry32)
+        };
+
+        foreach (var (hive, view) in keys)
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+            using var uninstall = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+            if (uninstall is null)
+                continue;
+
+            foreach (var subKeyName in uninstall.GetSubKeyNames())
+            {
+                using var app = uninstall.OpenSubKey(subKeyName);
+                var displayName = app?.GetValue("DisplayName") as string;
+                if (string.IsNullOrWhiteSpace(displayName) || !displayName.Contains("playit", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var installLocation = app?.GetValue("InstallLocation") as string;
+                if (!string.IsNullOrWhiteSpace(installLocation))
+                {
+                    yield return Path.Combine(installLocation, "playit-gui.exe");
+                    yield return Path.Combine(installLocation, "playit.exe");
+                    yield return Path.Combine(installLocation, "bin", "playit-gui.exe");
+                    yield return Path.Combine(installLocation, "bin", "playit.exe");
+                }
+
+                var displayIcon = app?.GetValue("DisplayIcon") as string;
+                if (!string.IsNullOrWhiteSpace(displayIcon))
+                {
+                    var iconPath = displayIcon.Trim().Trim('"');
+                    var comma = iconPath.LastIndexOf(',');
+                    if (comma > 0)
+                        iconPath = iconPath[..comma].Trim('"');
+                    if (Path.IsPathRooted(iconPath))
+                        yield return iconPath;
+                }
+            }
+        }
     }
 
     public static bool ConnectIfInstalled(int? localPort = null)
@@ -65,8 +166,8 @@ public static class PlayitAgentService
         if (!EnsureServiceRunning())
             return false;
 
-        var agentPath = Path.Combine(PortablePaths.Root, "tools", "playit", "playit-gui.exe");
-        if (!File.Exists(agentPath))
+        var agentPath = FindInstalledAgentPath();
+        if (string.IsNullOrWhiteSpace(agentPath))
             return false;
 
         var processName = Path.GetFileNameWithoutExtension(agentPath);
@@ -80,7 +181,6 @@ public static class PlayitAgentService
                 UseShellExecute = true
             });
         }
-
         if (process is null)
             return false;
 

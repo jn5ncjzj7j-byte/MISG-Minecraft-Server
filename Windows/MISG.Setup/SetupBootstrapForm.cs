@@ -63,16 +63,18 @@ internal sealed class SetupBootstrapForm : Form
         _status.Size = new Size(560, 48);
         Controls.Add(_status);
 
-        _progressText.Text = "Ready · 0%";
+        _progressText.Text = "0%";
         _progressText.ForeColor = Color.Silver;
         _progressText.Location = new Point(30, 330);
         _progressText.Size = new Size(560, 22);
+        _progressText.Visible = false;
         Controls.Add(_progressText);
 
         _progress.Minimum = 0;
         _progress.Maximum = 100;
         _progress.Value = 0;
         _progress.SetBounds(30, 354, 560, 12);
+        _progress.Visible = false;
         Controls.Add(_progress);
 
         _install.Text = "Download and Install";
@@ -139,13 +141,13 @@ internal sealed class SetupBootstrapForm : Form
             await DownloadAsync(GetAssetUrl(package), archive, (received, total) =>
             {
                 var value = total > 0 ? 5 + (int)(received * 55L / total) : 5;
-                SetProgress(Math.Clamp(value, 5, 60), $"Downloading MISG package... {FormatBytes(received)} / {FormatBytes(total)}");
+                SetProgress(Math.Clamp(value, 5, 60), "Downloading MISG package...", $"{FormatBytes(received)} / {FormatBytes(total)}");
             });
             SetProgress(62, "Downloading package checksum...");
             await DownloadAsync(GetAssetUrl(checksums), checksumFile, (received, total) =>
             {
                 var value = total > 0 ? 62 + (int)(received * 5L / total) : 62;
-                SetProgress(Math.Clamp(value, 62, 67), "Downloading package checksum...");
+                SetProgress(Math.Clamp(value, 62, 67), "Downloading package checksum...", $"{FormatBytes(received)} / {FormatBytes(total)}");
             });
 
             var line = (await File.ReadAllLinesAsync(checksumFile)).FirstOrDefault(value => value.EndsWith("  " + PackageName, StringComparison.Ordinal));
@@ -262,16 +264,20 @@ internal sealed class SetupBootstrapForm : Form
             : $"{megabytes:F1} MB";
     }
 
-    private void SetProgress(int value, string message)
+    private void SetProgress(int value, string message, string? transferDetails = null)
     {
         if (InvokeRequired)
         {
-            BeginInvoke(new Action(() => SetProgress(value, message)));
+            BeginInvoke(new Action(() => SetProgress(value, message, transferDetails)));
             return;
         }
 
+        _progress.Visible = true;
+        _progressText.Visible = true;
         _progress.Value = Math.Clamp(value, _progress.Minimum, _progress.Maximum);
-        _progressText.Text = $"{message} · {_progress.Value}%";
+        _progressText.Text = string.IsNullOrWhiteSpace(transferDetails)
+            ? _progress.Value + "%"
+            : transferDetails + " · " + _progress.Value + "%";
         _status.Text = message;
     }
 

@@ -18,6 +18,7 @@ public sealed class SetupWizardForm : Form
     private readonly Label _destination = new();
     private readonly Label _status = new();
     private readonly ProgressBar _progress = new();
+    private readonly Label _progressPercent = new();
     private readonly Button _install = new();
     private Button _browseBedrock = new();
     private readonly Label _softwareLabel = new();
@@ -200,10 +201,18 @@ public sealed class SetupWizardForm : Form
         Controls.Add(_status);
 
         _progress.Location = new Point(28, 535);
-        _progress.Size = new Size(ClientSize.Width - 56, 12);
+        _progress.Size = new Size(ClientSize.Width - 112, 14);
         _progress.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _progress.Style = ProgressBarStyle.Continuous;
+        _progress.Visible = false;
         Controls.Add(_progress);
+        _progressPercent.Text = "0%";
+        _progressPercent.ForeColor = Color.FromArgb(175, 185, 205);
+        _progressPercent.TextAlign = ContentAlignment.MiddleRight;
+        _progressPercent.SetBounds(ClientSize.Width - 78, 532, 50, 20);
+        _progressPercent.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        _progressPercent.Visible = false;
+        Controls.Add(_progressPercent);
 
         _install.Text = "Download and install";
         _install.Location = new Point(ClientSize.Width - 238, 565);
@@ -470,7 +479,6 @@ public sealed class SetupWizardForm : Form
         }
 
         _install.Enabled = false;
-        _progress.Value = 0;
         string? downloadedFile = null;
         string? downloadedBedrockDirectory = null;
         string? downloadedBedrockVersion = null;
@@ -488,7 +496,8 @@ public sealed class SetupWizardForm : Form
                         MessageBox.Show(this, "Select a Bedrock server version or browse to an existing bedrock_server.exe.", "Bedrock version required", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
-                    var result = await BedrockServerDownloader.DownloadAsync(selectedBedrockVersion, bedrockDownloads, SetStatus);
+                    SetProgress(10);
+                    var result = await BedrockServerDownloader.DownloadAsync(selectedBedrockVersion, bedrockDownloads, SetStatus, percentProgress: value => SetProgress(10 + value * 55 / 100));
                     _bedrockFile.Text = result.ExecutablePath;
                     downloadedBedrockDirectory = result.ExtractedDirectory;
                     downloadedBedrockVersion = result.Version;
@@ -502,7 +511,7 @@ public sealed class SetupWizardForm : Form
                     MinecraftVersion = downloadedBedrockVersion ?? "Imported Bedrock"
                 };
                 _store.Create(bedrockProfile, _bedrockFile.Text);
-                _progress.Value = 100;
+                SetProgress(100);
             }
             else
             {
@@ -515,11 +524,34 @@ public sealed class SetupWizardForm : Form
                     item.Edition == "Java" &&
                     item.MinecraftVersion.Equals(version, StringComparison.OrdinalIgnoreCase) &&
                     item.ServerSoftware.Equals(software, StringComparison.OrdinalIgnoreCase));
+                ServerBuildSelection? selectedBuild = null;
+                if (localProfile is null)
+                {
+                    if (software.Equals("Paper", StringComparison.OrdinalIgnoreCase) ||
+                        software.Equals("Fabric", StringComparison.OrdinalIgnoreCase))
+                        selectedBuild = await MinecraftServerDownloader.GetBuildSelectionAsync(version, software);
+                    else if (software.Equals("Forge", StringComparison.OrdinalIgnoreCase) ||
+                             software.Equals("NeoForge", StringComparison.OrdinalIgnoreCase))
+                        selectedBuild = await JavaServerSoftwareInstaller.GetBuildSelectionAsync(software, version);
+                }
+
+                if (selectedBuild is { IsStable: false })
+                {
+                    var warning = $"No stable {software} build is available for Minecraft {version}.\n\nMISG found {selectedBuild.Channel} build {selectedBuild.BuildVersion}. This build may be unfinished or less reliable. Do you want to continue with it?";
+                    var choiceResult = MessageBox.Show(this, warning, "Unstable server build", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                    if (choiceResult != DialogResult.Yes)
+                    {
+                        SetStatus("Installation cancelled because no stable build was available.");
+                        return;
+                    }
+                }
+
+                SetProgress(0);
                 var javaMajor = localProfile is not null
                     ? localProfile.JavaMajorVersion
                     : await MinecraftServerDownloader.GetRequiredJavaMajorAsync(version);
                 SetStatus("Minecraft " + version + " requires Java " + javaMajor + ". Preparing the server files...");
-                _progress.Value = 10;
+                SetProgress(10);
 
                 var profile = new ServerProfile
                 {
@@ -541,7 +573,7 @@ public sealed class SetupWizardForm : Form
                     try
                     {
                         var javaExecutable = await JavaRuntimeManager.EnsureRuntimeAsync(javaMajor, SetStatus);
-                        var result = await JavaServerSoftwareInstaller.InstallAsync(software, version, javaExecutable, stagingDirectory, SetStatus);
+                        var result = await JavaServerSoftwareInstaller.InstallAsync(software, version, javaExecutable, stagingDirectory, SetStatus, selectedBuild: selectedBuild);
                         if (!string.IsNullOrWhiteSpace(result.ArgumentsFileRelativePath))
                             _store.CreateFromDirectory(profile, stagingDirectory, result.ArgumentsFileRelativePath);
                         else if (!string.IsNullOrWhiteSpace(result.JarPath) && File.Exists(result.JarPath))
@@ -554,7 +586,7 @@ public sealed class SetupWizardForm : Form
                         if (Directory.Exists(stagingDirectory))
                             Directory.Delete(stagingDirectory, true);
                     }
-                    _progress.Value = 92;
+                    SetProgress(92);
                 }
                 else
                 {
@@ -570,23 +602,24 @@ public sealed class SetupWizardForm : Form
                     }
                     else
                     {
-                        await MinecraftServerDownloader.DownloadAsync(version, software, downloadedFile, SetStatus);
+                        SetProgress(15);
+                        await MinecraftServerDownloader.DownloadAsync(version, software, downloadedFile, SetStatus, percentProgress: value => SetProgress(15 + value * 45 / 100), selectedBuild: selectedBuild);
                     }
-                    _progress.Value = 55;
+                    SetProgress(60);
                     SetStatus("Copying server files to your selected USB location...");
                     _store.Create(profile, downloadedFile);
-                    _progress.Value = 70;
+                    SetProgress(70);
 
                     if (choice == 2)
                     {
                         var serverDirectory = _store.GetDirectory(profile);
                         await CrossplayInstaller.InstallAsync(serverDirectory, software, version, SetStatus);
-                        _progress.Value = 88;
+                        SetProgress(88);
                     }
 
                     await JavaRuntimeManager.EnsureRuntimeAsync(javaMajor, SetStatus);
                 }
-                _progress.Value = 100;
+                SetProgress(100);
             }
 
             SetStatus("Installation complete. The server has not been started.");
@@ -612,6 +645,21 @@ public sealed class SetupWizardForm : Form
                 Directory.Delete(downloadedBedrockDirectory, true);
             _install.Enabled = true;
         }
+    }
+
+    private void SetProgress(int value)
+    {
+        if (IsDisposed)
+            return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => SetProgress(value)));
+            return;
+        }
+        _progress.Visible = true;
+        _progressPercent.Visible = true;
+        _progress.Value = Math.Clamp(value, 0, 100);
+        _progressPercent.Text = _progress.Value.ToString() + "%";
     }
 
     private void SetStatus(string message)

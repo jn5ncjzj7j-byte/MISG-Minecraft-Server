@@ -1,5 +1,22 @@
 # MISG Minecraft Server Manager
 
+## Development & Fix Progress
+
+**Current development build:** `v0.4.10-dev` · [Combined pull request #20](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/20)
+
+| Issue group | Reported problem / change | Status |
+|---|---|---|
+| Existing issue | RAM usage label overlapped the server title/version | Code included in PR #20; Windows verification pending |
+| Existing issue | Playit should detect and reuse an existing local installation, then connect and retrieve the tunnel address | Code included in PR #20; Windows verification pending |
+| Existing issue | Download progress appeared before starting, sat behind controls, and repeated transfer size | UI changes included in PR #20; Windows verification pending |
+| New issue | Bedrock add-on search showed duplicate entries and looked too much like the Java mod browser | De-duplication and Bedrock-specific UI included in PR #20; Windows verification pending |
+| New issue | Use a compatible unstable server build only when no stable build exists, with a warning and confirmation first | Stable-first fallback and confirmation included in PR #20; Windows verification pending |
+| CI | Windows Host, Agent, Setup, and package build | Passed in GitHub Actions run #367 |
+| Release | Publish `v0.4.10-dev` | Not published; PR #20 remains open |
+
+**How progress is counted:** “Code included” means the change is committed to the development PR. “CI passed” means the automated Windows build/package workflow succeeded. “Tested and working” will only be shown after the behavior is verified in the Windows app.
+
+
 See [CHANGELOG.md](CHANGELOG.md) for release changes and version history.
 
 > **Language:** [English](README.md) · [ภาษาไทย](README.th.md)

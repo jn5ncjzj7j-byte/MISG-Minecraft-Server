@@ -45,7 +45,7 @@ public static class BedrockServerDownloader
         return await DownloadAsync(versions[0], downloadsRoot, progress, cancellationToken);
     }
 
-    public static async Task<BedrockDownloadResult> DownloadAsync(string version, string downloadsRoot, Action<string>? progress = null, CancellationToken cancellationToken = default)
+    public static async Task<BedrockDownloadResult> DownloadAsync(string version, string downloadsRoot, Action<string>? progress = null, CancellationToken cancellationToken = default, Action<int>? percentProgress = null)
     {
         if (string.IsNullOrWhiteSpace(version) || version.Length > 32 ||
             version.Any(character => !(char.IsAsciiDigit(character) || character == '.')))
@@ -72,7 +72,7 @@ public static class BedrockServerDownloader
         {
             progress?.Invoke("Downloading official Bedrock Dedicated Server " + version + "...");
             if (!File.Exists(archivePath))
-                await ResumableHttpDownloader.DownloadAsync(Client, uri.ToString(), archivePath, progress, cancellationToken);
+                await ResumableHttpDownloader.DownloadAsync(Client, uri.ToString(), archivePath, progress, cancellationToken, percentProgress);
 
             string hash;
             await using (var stream = File.OpenRead(archivePath))
