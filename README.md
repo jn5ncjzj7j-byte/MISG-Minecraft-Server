@@ -24,6 +24,8 @@ Server features currently present in the source:
 - Modrinth API browsers for resource packs and datapacks; resource packs apply their CDN URL and SHA-1 to `server.properties`, while datapacks install into the selected world's `datapacks` folder.
 - Searchable `server.properties` editor with true/false dropdowns, numeric/text editing, and `white-list=false` as the default when unset.
 - Manual world backup, restore, ZIP import/export, and backup retention.
+- World download browser in World Manager: Java worlds from the CurseForge Worlds API (user-provided API key, session-only) and Bedrock worlds from MCPEDL; downloaded archives are validated and installed into the correct edition's world folder.
+- API catalogue icons and right-click description-page links across mod, plugin, resource-pack, datapack, Bedrock add-on, and world browsers.
 - Server properties, player, datapack, resource-pack, and Java memory settings managers.
 - Runtime metrics, USB health checks, port availability checks, crash recovery, and scheduled restarts.
 - Import existing Java/Bedrock server folders into MISG storage, duplicate server profiles, and save/apply per-server `server.properties` presets.
@@ -154,7 +156,7 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>Roadmap</summary>
 
-**Version 1 implementation roadmap: 100% (30 of 30 scoped implementation milestones have source-code implementations).**
+**Version 1 implementation roadmap: 100% (31 of 31 scoped implementation milestones have source-code implementations).**
 
 This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. Secure remote management is deferred to a later version.
 
@@ -172,7 +174,8 @@ This percentage covers the agreed Windows v1 feature scope only. It is not a tes
 - [x] Save, list, apply, and delete per-server server.properties configuration presets
 - [x] Optional scheduled world backups with per-server interval tracking and retention
 - [x] Player join/leave history and multi-server live console monitoring
-- [x] World manager for world ZIP import/export and active-world switching
+- [x] World manager for world ZIP import/export, active-world switching, and Java/Bedrock world downloads
+- [x] API result icons and right-click description-page links across content browsers
 - [x] Modrinth search, add-on installation, and tracked add-on update checks
 - [x] Manual world backup, restore, ZIP import/export, and retention
 - [x] Server properties editor
