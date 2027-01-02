@@ -82,6 +82,12 @@ internal sealed class WebDashboardServer : IAsyncDisposable
     {
         _app.Use(async (context, next) =>
         {
+            var remote = context.Connection.RemoteIpAddress;
+            if (remote is null || (!IPAddress.IsLoopback(remote) && !IsPrivateIpv4(remote.MapToIPv4())))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
             context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers.XContentTypeOptions = "nosniff";
             await next();
@@ -210,6 +216,16 @@ internal sealed class WebDashboardServer : IAsyncDisposable
             return true;
         _sessions.TryRemove(token, out _);
         return false;
+    }
+
+    private static bool IsPrivateIpv4(IPAddress address)
+    {
+        var bytes = address.GetAddressBytes();
+        return bytes.Length == 4 &&
+            (bytes[0] == 10 ||
+             (bytes[0] == 172 && bytes[1] is >= 16 and <= 31) ||
+             (bytes[0] == 192 && bytes[1] == 168) ||
+             (bytes[0] == 169 && bytes[1] == 254));
     }
 
     private static bool FixedEquals(string left, string right)
