@@ -170,8 +170,8 @@ public sealed class MainForm : Form
         _status.AutoSize = true;
         _deviceUsage.ForeColor = Color.FromArgb(155, 165, 185);
         _deviceUsage.AutoSize = true;
-        _deviceUsage.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _deviceUsage.Location = new Point(430, 38);
+        _deviceUsage.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+        _deviceUsage.Location = new Point(0, 54);
         header.Controls.Add(_deviceUsage);
         _status.Location = new Point(430, 64);
         _status.Anchor = AnchorStyles.Top | AnchorStyles.Right;
