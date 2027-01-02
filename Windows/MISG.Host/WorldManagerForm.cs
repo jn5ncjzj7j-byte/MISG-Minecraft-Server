@@ -167,8 +167,11 @@ public sealed class WorldManagerForm : Form
             if (Directory.Exists(destination))
                 destination = Path.Combine(_worldRoot, name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
             Directory.Move(worldDirectory, destination);
-            _status.Text = "Imported world: " + Path.GetFileName(destination) + ". Select it and choose Use on next start.";
+            _status.Text = "Imported world: " + Path.GetFileName(destination) + ". Choose Use on next start to load it when the server starts.";
             RefreshWorlds();
+            var imported = _worlds.Items.Cast<DirectoryInfo>().FirstOrDefault(item => item.FullName.Equals(destination, StringComparison.OrdinalIgnoreCase));
+            if (imported is not null)
+                _worlds.SelectedItem = imported;
         }
         catch (Exception ex)
         {
