@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MISG.Host;
 
 namespace MISG.WebHost;
@@ -5,7 +6,7 @@ namespace MISG.WebHost;
 internal sealed class WebHostService
 {
     private readonly ProfileStore _store;
-    private readonly Dictionary<string, ServerRunner> _runners = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ServerRunner> _runners = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public event Action? ShutdownRequested;
@@ -97,12 +98,12 @@ internal sealed class WebHostService
 
     private ServerRunner GetRunner(ServerProfile profile)
     {
-        if (_runners.TryGetValue(profile.Id, out var runner))
+        return _runners.GetOrAdd(profile.Id, _ =>
+        {
+            var runner = new ServerRunner();
+            runner.Output += line => PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);
             return runner;
-        runner = new ServerRunner();
-        runner.Output += line => PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);
-        _runners[profile.Id] = runner;
-        return runner;
+        });
     }
 }
 
