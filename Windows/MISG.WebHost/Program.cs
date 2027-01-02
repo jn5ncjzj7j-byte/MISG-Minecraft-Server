@@ -14,6 +14,13 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
-        Application.Run(new WebHostForm(activation));
+        try
+        {
+            Application.Run(new WebHostForm(activation));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "MISG Web Host", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 }
