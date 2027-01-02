@@ -178,7 +178,7 @@ MISG does not bundle Minecraft server binaries. Obtain server software from its 
 
 A server may be reachable by other devices on the local network. Router port forwarding is not configured automatically. The optional Playit onboarding explains how to use the third-party service; users still need to sign in and configure their own tunnel. Windows Firewall may ask for permission when a server starts.
 
-**Planned Web Only mode:** the Windows host PC runs the MISG web service, while phones, tablets, and other PCs on the same LAN open its displayed local-network URL in a browser. The service will select an available port automatically at startup, keep that port for the lifetime of the running service, and display the actual URL only after the listener is ready. A restart may select a different port. LAN access must require an access PIN/code; no router port forwarding or public internet exposure is intended. This is a planned feature and is not yet implemented or verified.
+**Web Only mode:** the Windows host PC runs the separate `MISG.WebHost.exe` process; it does not launch the Desktop Host window. The small WebHost window displays the local-network URL, selected port, and session PIN with copy controls. A second launch signals and activates the first window instead of starting another listener. Each new session creates a new PIN and selects a port different from the previous session. Devices on the same trusted LAN can use the browser dashboard to list servers, start/stop them, and send console commands. The dashboard currently uses HTTP and is intended for a trusted LAN only; do not expose it to the public internet. The new implementation is awaiting automated build and hands-on Windows/LAN verification.
 
 </details>
 
@@ -189,6 +189,7 @@ Run these commands from the repository root in PowerShell:
 
 ```powershell
 dotnet publish Windows/MISG.Host/MISG.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+dotnet publish Windows/MISG.WebHost/MISG.WebHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 dotnet publish Windows/MISG.Agent/MISG.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o setup-publish
 ```
@@ -198,9 +199,9 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>Roadmap</summary>
 
-**Version 1 implementation roadmap: 100% (31 of 31 scoped implementation milestones have source-code implementations).**
+**Implementation roadmap**
 
-This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. The LAN Web Only mode, browser-only installer selection, LAN authentication, and dynamic-port web host are planned separately from the completed v1 implementation scope and are not included in the 31/31 v1 percentage. The progress table tracks these separately at 0% until code is implemented.
+The checkboxes below describe implementation and verification status. The single overall project percentage is shown at the top of this README; individual sections do not have separate percentages.
 
 - [x] Windows Host, automation Agent, and Setup application structure
 - [x] Portable USB data layout and server profile management
@@ -233,12 +234,15 @@ This percentage covers the agreed Windows v1 feature scope only. It is not a tes
 - [x] Separate English and Thai documentation with collapsible sections
 - [x] Resume interrupted server/package downloads where the source supports HTTP range requests
 - [x] Bedrock MCPEDL add-on/resource-pack browser, multi-select downloads, safe pack installation, and world activation
-**Release verification and later-version work (not counted as v1 implementation milestones):**
+- [x] Separate WebHost executable, minimal control window, single-instance activation, session PIN, and fresh dynamic port
+- [x] Web dashboard server list, start/stop, and console command API
+- [x] Web Only-specific installer package and Setup selection
+**Release verification and remaining work:**
 
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
 - [ ] Complete USB portability tests across different PCs, drive letters, reconnects, and uninstall scenarios
 - [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
-- [ ] Add LAN Web Only management for trusted devices, with automatic available-port selection, a displayed LAN URL, and PIN/code authentication
+- [ ] Verify Web Only installation, single-instance behavior, session PIN/port changes, and browser access from another LAN device
 
 </details>
 
