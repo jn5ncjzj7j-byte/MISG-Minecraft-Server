@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 
@@ -100,6 +101,8 @@ public sealed class MainForm : Form
                     var addresses = NetworkStatusService.GetLocalAddress();
                     AppendConsole("Web Only dashboard: http://" + (addresses ?? "127.0.0.1") + ":" + _webServer.Port);
                     AppendConsole("Web dashboard access PIN: " + _webServer.GetPin());
+                    var dashboardUrl = "http://" + (addresses ?? "127.0.0.1") + ":" + _webServer.Port;
+                    MessageBox.Show(this, "Web Only is running.\n\nDashboard URL: " + dashboardUrl + "\nAccess PIN: " + _webServer.GetPin() + "\n\nOther devices on the same Wi-Fi can open this URL and enter the PIN.", "MISG Web Dashboard", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     Process.Start(new ProcessStartInfo("http://127.0.0.1:" + _webServer.Port) { UseShellExecute = true });
                     Hide();
                 }
@@ -457,6 +460,16 @@ public sealed class MainForm : Form
             return;
         await Task.Run(() => GetRunner(profile).Stop());
         UpdateSelection();
+    }
+
+    public void ShutdownWebOnly()
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(ShutdownWebOnly));
+            return;
+        }
+        Application.Exit();
     }
 
     public Task SendWebServerCommandAsync(string id, string command)
