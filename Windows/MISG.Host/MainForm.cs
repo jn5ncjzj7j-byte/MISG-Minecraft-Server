@@ -142,14 +142,9 @@ public sealed class MainForm : Form
         _settingsButton.FlatAppearance.BorderSize = 0;
         _settingsButton.Click += (_, _) => OpenAutomationSettings();
         sidebar.Controls.Add(_settingsButton);
-        var about = MakeButton("ⓘ  About MISG", Color.FromArgb(55, 62, 78), Color.White);
-        about.Location = new Point(18, 294);
-        about.Size = new Size(205, 36);
-        about.Click += (_, _) => MessageBox.Show(this, "MISG Minecraft Server Manager\n\nCreate and manage Minecraft Java, Bedrock, and crossplay servers. Choose any storage location, including a folder on this PC, an external drive, or a USB drive.\n\nWindows edition · Portable storage · Server management", "About MISG", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        sidebar.Controls.Add(about);
-        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 338) });
+        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 302) });
 
-        _profiles.Location = new Point(15, 364);
+        _profiles.Location = new Point(15, 328);
         _profiles.Size = new Size(215, 176);
         _profiles.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _profiles.BackColor = _panel;
@@ -373,14 +368,19 @@ public sealed class MainForm : Form
         serverMenu.Items.Add("Restore world backup", null, (_, _) => OpenBackupManager(true));
         serverMenu.Items.Add("Server properties", null, (_, _) => OpenServerProperties());
         var performanceSettingsItem = serverMenu.Items.Add("Performance settings", null, (_, _) => OpenServerPerformanceSettings());
-        serverMenu.Items.Add("Player manager", null, (_, _) => OpenPlayerManager());
-        serverMenu.Items.Add("Player history", null, (_, _) => OpenPlayerHistory());
+        var playerManagerItem = serverMenu.Items.Add("Player manager", null, (_, _) => OpenPlayerManager());
+        var playerHistoryItem = serverMenu.Items.Add("Player history", null, (_, _) => OpenPlayerHistory());
         var datapackManagerItem = serverMenu.Items.Add("Datapack manager", null, (_, _) => OpenDatapackManager());
         var resourcePackSettingsItem = serverMenu.Items.Add("Resource pack settings", null, (_, _) => OpenResourcePackManager());
+        var softwareMenuItem = serverMenu.Items.Add("Server software", null, (_, _) => OpenSoftwareManager());
         serverMenu.Opening += (_, _) =>
         {
             var isJava = _profiles.SelectedItem is ServerProfile selectedProfile && selectedProfile.Edition == "Java";
             performanceSettingsItem.Visible = isJava;
+            datapackManagerItem.Visible = isJava;
+            softwareMenuItem.Visible = isJava;
+            playerManagerItem.Visible = true;
+            playerHistoryItem.Visible = true;
             datapackManagerItem.Visible = isJava;
             resourcePackSettingsItem.Visible = isJava;
         };
