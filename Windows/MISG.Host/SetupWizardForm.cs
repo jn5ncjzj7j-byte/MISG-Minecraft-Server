@@ -479,7 +479,6 @@ public sealed class SetupWizardForm : Form
         }
 
         _install.Enabled = false;
-        SetProgress(0);
         string? downloadedFile = null;
         string? downloadedBedrockDirectory = null;
         string? downloadedBedrockVersion = null;
@@ -538,7 +537,7 @@ public sealed class SetupWizardForm : Form
 
                 if (selectedBuild is { IsStable: false })
                 {
-                    var warning = $"No stable {software} build is available for Minecraft {version}.\\n\\nMISG found {selectedBuild.Channel} build {selectedBuild.BuildVersion}. This build may be unfinished or less reliable. Do you want to continue with it?";
+                    var warning = $"No stable {software} build is available for Minecraft {version}.\n\nMISG found {selectedBuild.Channel} build {selectedBuild.BuildVersion}. This build may be unfinished or less reliable. Do you want to continue with it?";
                     var choiceResult = MessageBox.Show(this, warning, "Unstable server build", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                     if (choiceResult != DialogResult.Yes)
                     {
@@ -547,6 +546,7 @@ public sealed class SetupWizardForm : Form
                     }
                 }
 
+                SetProgress(0);
                 var javaMajor = localProfile is not null
                     ? localProfile.JavaMajorVersion
                     : await MinecraftServerDownloader.GetRequiredJavaMajorAsync(version);
