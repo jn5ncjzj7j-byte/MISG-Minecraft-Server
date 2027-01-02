@@ -115,7 +115,6 @@ public sealed class MainForm : Form
             sidebar.Controls.Add(logo);
         }
         sidebar.Controls.Add(new Label { Text = "MISG", Font = new Font("Segoe UI", 23, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(85, 19) });
-        sidebar.Controls.Add(new Label { Text = "MINECRAFT SERVER MANAGER", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(88, 55) });
 
         var add = MakeButton("+  Add server", _accent, Color.White);
         add.Location = new Point(18, 112);
@@ -154,7 +153,6 @@ public sealed class MainForm : Form
         _profiles.DisplayMember = "Name";
         _profiles.SelectedIndexChanged += (_, _) => UpdateSelection();
         sidebar.Controls.Add(_profiles);
-        sidebar.Controls.Add(new Label { Text = "STORAGE MODE\nServer files stay in your selected folder or USB drive", ForeColor = Color.FromArgb(155, 165, 185), AutoSize = true, Location = new Point(18, 570), Anchor = AnchorStyles.Bottom | AnchorStyles.Left });
 
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 24, 28, 20), RowCount = 5, ColumnCount = 1, BackColor = _background };
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
@@ -221,21 +219,22 @@ public sealed class MainForm : Form
             Size = new Size(networkRowWidth, 27),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
+        var localIpContent = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty, Padding = Padding.Empty };
         _localIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _localIp.AutoSize = false;
-        _localIp.Dock = DockStyle.Fill;
+        _localIp.AutoSize = true;
+        _localIp.Margin = new Padding(0, 0, 5, 0);
         _localIp.TextAlign = ContentAlignment.MiddleLeft;
-        localIpRow.Controls.Add(_localIp);
+        localIpContent.Controls.Add(_localIp);
         var copyLocalIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
-        copyLocalIp.Size = new Size(30, 27);
-        copyLocalIp.Dock = DockStyle.Right;
-        copyLocalIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
+        copyLocalIp.Size = new Size(27, 24);
+        copyLocalIp.Font = new Font("Segoe UI Symbol", 9, FontStyle.Bold);
         copyLocalIp.TextAlign = ContentAlignment.MiddleCenter;
         copyLocalIp.Padding = Padding.Empty;
         copyLocalIp.Margin = Padding.Empty;
         copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
         networkToolTip.SetToolTip(copyLocalIp, "Copy local IP address");
-        localIpRow.Controls.Add(copyLocalIp);
+        localIpContent.Controls.Add(copyLocalIp);
+        localIpRow.Controls.Add(localIpContent);
         summary.Controls.Add(localIpRow);
 
         var playitIpRow = new Panel
@@ -244,21 +243,22 @@ public sealed class MainForm : Form
             Size = new Size(networkRowWidth, 27),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
+        var playitIpContent = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty, Padding = Padding.Empty };
         _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _playitIp.AutoSize = false;
-        _playitIp.Dock = DockStyle.Fill;
+        _playitIp.AutoSize = true;
+        _playitIp.Margin = new Padding(0, 0, 5, 0);
         _playitIp.TextAlign = ContentAlignment.MiddleLeft;
-        playitIpRow.Controls.Add(_playitIp);
+        playitIpContent.Controls.Add(_playitIp);
         var copyPlayitIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
-        copyPlayitIp.Size = new Size(30, 27);
-        copyPlayitIp.Dock = DockStyle.Right;
-        copyPlayitIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
+        copyPlayitIp.Size = new Size(27, 24);
+        copyPlayitIp.Font = new Font("Segoe UI Symbol", 9, FontStyle.Bold);
         copyPlayitIp.TextAlign = ContentAlignment.MiddleCenter;
         copyPlayitIp.Padding = Padding.Empty;
         copyPlayitIp.Margin = Padding.Empty;
         copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
         networkToolTip.SetToolTip(copyPlayitIp, "Copy Playit address");
-        playitIpRow.Controls.Add(copyPlayitIp);
+        playitIpContent.Controls.Add(copyPlayitIp);
+        playitIpRow.Controls.Add(playitIpContent);
         summary.Controls.Add(playitIpRow);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
