@@ -38,17 +38,20 @@ public sealed class MainForm : Form
     private bool _autoStartAttempted;
     private bool _autoStartCheckInProgress;
     private bool _backgroundLaunch;
+    private readonly bool _webOnly;
+    private WebDashboardServer? _webServer;
     private readonly System.Windows.Forms.Timer _refreshTimer = new();
     private readonly CheckBox _eula = new();
     private readonly Color _background = Color.FromArgb(14, 17, 24);
     private readonly Color _panel = Color.FromArgb(23, 28, 39);
     private readonly Color _accent = Color.FromArgb(105, 92, 255);
 
-    public MainForm(bool backgroundLaunch = false)
+    public MainForm(bool backgroundLaunch = false, bool webOnly = false)
     {
         ResponsiveLayout.Enable(this);
         MISG.Host.ResponsiveLayout.Enable(this);
-        _backgroundLaunch = backgroundLaunch;
+        _backgroundLaunch = backgroundLaunch || webOnly;
+        _webOnly = webOnly;
         PortablePaths.Initialize();
         _store = PortablePaths.HasSavedDestination ? new ProfileStore(PortablePaths.Root) : null!;
         Text = "MISG Minecraft Server Manager";
@@ -67,14 +70,15 @@ public sealed class MainForm : Form
         _refreshTimer.Interval = 2000;
         _refreshTimer.Tick += (_, _) => RefreshProfiles();
         _refreshTimer.Start();
-        FormClosed += (_, _) => { _refreshTimer.Dispose(); _automationTimer.Dispose(); _trayIcon.Dispose(); };
+        FormClosed += (_, _) => { _refreshTimer.Dispose(); _automationTimer.Dispose(); _trayIcon.Dispose(); if (_webServer is not null) _ = _webServer.DisposeAsync(); };
         _automationTimer.Interval = 2500;
         _automationTimer.Tick += (_, _) => { CheckAutomaticServer(); CheckScheduledRestart(); CheckScheduledBackups(); UpdateServerMetrics(); };
         _automationTimer.Start();
-        ConfigureTray();
+        if (!_webOnly)
+            ConfigureTray();
         AppendConsole("MISG Server Host ready.");
         AppendConsole("Portable data location: " + PortablePaths.Root);
-        Shown += (_, _) =>
+        Shown += async (_, _) =>
         {
             if (!PortablePaths.HasSavedDestination && !EnsureDestinationSelected())
                 return;
@@ -87,8 +91,27 @@ public sealed class MainForm : Form
             }
             if (_profiles.Items.Count == 0 && !_backgroundLaunch)
                 AddServer();
-            if (_backgroundLaunch)
+            if (_webOnly)
+            {
+                try
+                {
+                    _webServer = new WebDashboardServer(this);
+                    await _webServer.StartAsync();
+                    var addresses = NetworkStatusService.GetLocalAddress();
+                    AppendConsole("Web Only dashboard: http://" + (addresses ?? "127.0.0.1") + ":" + _webServer.Port);
+                    AppendConsole("Web dashboard access PIN: " + _webServer.GetPin());
+                    Hide();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "Web Only could not start: " + ex.Message, "MISG Web Host", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Close();
+                }
+            }
+            else if (_backgroundLaunch)
+            {
                 HideToTray();
+            }
         };
     }
 
@@ -398,6 +421,53 @@ public sealed class MainForm : Form
         };
     }
 
+
+    public IReadOnlyList<WebServerState> GetWebServerState()
+    {
+        if (InvokeRequired)
+            return (IReadOnlyList<WebServerState>)Invoke(new Func<IReadOnlyList<WebServerState>>(GetWebServerState));
+        RefreshProfiles();
+        return _store.Load().Select(profile => new WebServerState(
+            profile.Id,
+            profile.Name,
+            profile.Edition,
+            profile.MinecraftVersion,
+            IsRunning(profile),
+            _runners.TryGetValue(profile.Id, out var runner) && runner.IsRunning ? runner.GetMetricsSummary() : "Offline")).ToList();
+    }
+
+    public Task StartWebServerAsync(string id)
+    {
+        if (InvokeRequired)
+            return (Task)Invoke(new Func<Task>(() => StartWebServerAsync(id)));
+        var profile = _store.Load().FirstOrDefault(item => item.Id == id) ?? throw new InvalidOperationException("Server profile not found.");
+        return StartServerAsync(profile);
+    }
+
+    public async Task StopWebServerAsync(string id)
+    {
+        if (InvokeRequired)
+        {
+            await (Task)Invoke(new Func<Task>(() => StopWebServerAsync(id)));
+            return;
+        }
+        var profile = _store.Load().FirstOrDefault(item => item.Id == id) ?? throw new InvalidOperationException("Server profile not found.");
+        if (!IsRunning(profile))
+            return;
+        await Task.Run(() => GetRunner(profile).Stop());
+        UpdateSelection();
+    }
+
+    public Task SendWebServerCommandAsync(string id, string command)
+    {
+        if (InvokeRequired)
+            return (Task)Invoke(new Func<Task>(() => SendWebServerCommandAsync(id, command)));
+        var profile = _store.Load().FirstOrDefault(item => item.Id == id) ?? throw new InvalidOperationException("Server profile not found.");
+        if (!IsRunning(profile))
+            throw new InvalidOperationException("The selected server is not running.");
+        GetRunner(profile).SendCommand(command);
+        return Task.CompletedTask;
+    }
 
     private void ConfigureTray()
     {
@@ -1763,3 +1833,5 @@ public sealed class MainForm : Form
         }
     }
 }
+
+public sealed record WebServerState(string Id, string Name, string Edition, string Version, bool Running, string Metrics);
