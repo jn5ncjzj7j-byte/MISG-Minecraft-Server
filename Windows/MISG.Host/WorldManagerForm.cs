@@ -20,27 +20,28 @@ public sealed class WorldManagerForm : Form
             ? Path.Combine(serverDirectory, "worlds")
             : serverDirectory;
         Text = "World manager · " + profile.Name;
-        Size = new Size(650, 470);
-        MinimumSize = new Size(650, 470);
+        Size = new Size(780, 470);
+        MinimumSize = new Size(780, 470);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
         Controls.Add(new Label { Text = "World folders detected in this server.", Location = new Point(18, 16), AutoSize = true, ForeColor = Color.Silver });
-        _worlds.SetBounds(18, 48, 598, 280);
+        _worlds.SetBounds(18, 48, 720, 280);
         _worlds.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _worlds.BackColor = Color.FromArgb(23, 28, 39);
         _worlds.ForeColor = Color.White;
         _worlds.BorderStyle = BorderStyle.None;
         Controls.Add(_worlds);
         AddButton("Set active", 18, 342, 112, SetActive);
-        AddButton("Import ZIP", 140, 342, 112, ImportZip);
-        AddButton("Export ZIP", 262, 342, 112, ExportZip);
-        var refresh = new Button { Text = "Refresh", Location = new Point(384, 342), Size = new Size(112, 36) };
+        AddButton("Download", 140, 342, 112, OpenWorldDownloader);
+        AddButton("Import ZIP", 262, 342, 112, ImportZip);
+        AddButton("Export ZIP", 384, 342, 112, ExportZip);
+        var refresh = new Button { Text = "Refresh", Location = new Point(506, 342), Size = new Size(112, 36) };
         refresh.Click += (_, _) => RefreshWorlds();
         Controls.Add(refresh);
-        var close = new Button { Text = "Close", Location = new Point(504, 342), Size = new Size(112, 36), DialogResult = DialogResult.Cancel };
+        var close = new Button { Text = "Close", Location = new Point(628, 342), Size = new Size(112, 36), DialogResult = DialogResult.Cancel };
         Controls.Add(close);
-        _status.SetBounds(18, 395, 598, 28);
+        _status.SetBounds(18, 395, 720, 28);
         _status.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
         _status.ForeColor = Color.Silver;
         Controls.Add(_status);
@@ -53,6 +54,21 @@ public sealed class WorldManagerForm : Form
         button.FlatAppearance.BorderSize = 0;
         button.Click += (_, _) => action();
         Controls.Add(button);
+    }
+
+    private void OpenWorldDownloader()
+    {
+        if (_profile.Edition == "Java" && !string.IsNullOrWhiteSpace(_profile.MinecraftVersion))
+        {
+            using var browser = new WorldDownloadBrowserForm(_profile, _serverDirectory);
+            if (browser.ShowDialog(this) == DialogResult.OK)
+                RefreshWorlds();
+            return;
+        }
+
+        using var bedrockBrowser = new WorldDownloadBrowserForm(_profile, _serverDirectory);
+        if (bedrockBrowser.ShowDialog(this) == DialogResult.OK)
+            RefreshWorlds();
     }
 
     private void RefreshWorlds()
