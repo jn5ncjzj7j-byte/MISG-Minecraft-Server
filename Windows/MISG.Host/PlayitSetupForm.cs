@@ -102,14 +102,14 @@ public sealed class PlayitSetupForm : Form
                     var installerPath = Path.Combine(temporaryDirectory, InstallerAssetName);
                     _status.Text = "Downloading the official Playit service installer...";
                     await DownloadAndVerifyAsync(installerAsset, installerPath);
-                _status.Text = "Waiting for Windows administrator approval...";
-                using var installer = Process.Start(new ProcessStartInfo
-                {
-                    FileName = "msiexec.exe",
-                    Arguments = $"/i \"{installerPath}\" /passive /norestart",
-                    Verb = "runas",
-                    UseShellExecute = true
-                }) ?? throw new InvalidOperationException("Windows could not start the Playit installer.");
+                    _status.Text = "Waiting for Windows administrator approval...";
+                    using var installer = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "msiexec.exe",
+                        Arguments = $"/i \"{installerPath}\" /passive /norestart",
+                        Verb = "runas",
+                        UseShellExecute = true
+                    }) ?? throw new InvalidOperationException("Windows could not start the Playit installer.");
                     await installer.WaitForExitAsync();
                     if (installer.ExitCode != 0 && installer.ExitCode != 3010)
                         throw new InvalidOperationException("The Playit installer exited with code " + installer.ExitCode + ".");
