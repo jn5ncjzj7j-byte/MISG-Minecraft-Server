@@ -326,11 +326,18 @@ public sealed class MainForm : Form
         serverMenu.Items.Add("Toggle scheduled backups", null, (_, _) => ToggleScheduledBackups());
         serverMenu.Items.Add("Restore world backup", null, (_, _) => OpenBackupManager(true));
         serverMenu.Items.Add("Server properties", null, (_, _) => OpenServerProperties());
-        serverMenu.Items.Add("Performance settings", null, (_, _) => OpenServerPerformanceSettings());
+        var performanceSettingsItem = serverMenu.Items.Add("Performance settings", null, (_, _) => OpenServerPerformanceSettings());
         serverMenu.Items.Add("Player manager", null, (_, _) => OpenPlayerManager());
         serverMenu.Items.Add("Player history", null, (_, _) => OpenPlayerHistory());
-        serverMenu.Items.Add("Datapack manager", null, (_, _) => OpenDatapackManager());
-        serverMenu.Items.Add("Resource pack settings", null, (_, _) => OpenResourcePackManager());
+        var datapackManagerItem = serverMenu.Items.Add("Datapack manager", null, (_, _) => OpenDatapackManager());
+        var resourcePackSettingsItem = serverMenu.Items.Add("Resource pack settings", null, (_, _) => OpenResourcePackManager());
+        serverMenu.Opening += (_, _) =>
+        {
+            var isJava = _profiles.SelectedItem is ServerProfile selectedProfile && selectedProfile.Edition == "Java";
+            performanceSettingsItem.Visible = isJava;
+            datapackManagerItem.Visible = isJava;
+            resourcePackSettingsItem.Visible = isJava;
+        };
         serverMenu.Items.Add("Copy server name", null, (_, _) =>
         {
             if (_profiles.SelectedItem is ServerProfile selected)
