@@ -46,7 +46,7 @@ public static class MinecraftServerDownloader
         return JavaRuntimeManager.GetRequiredMajor(version);
     }
 
-    public static async Task<string> DownloadAsync(string version, string software, string destination, Action<string>? progress = null, CancellationToken cancellationToken = default, Action<int>? percentProgress = null)
+    public static async Task<string> DownloadAsync(string version, string software, string destination, Action<string>? progress = null, CancellationToken cancellationToken = default, Action<int>? percentProgress = null, ServerBuildSelection? selectedBuild = null)
     {
         var release = await FindReleaseAsync(version, cancellationToken);
         using var metadataResponse = await Client.GetAsync(release.Url, cancellationToken);
@@ -69,11 +69,11 @@ public static class MinecraftServerDownloader
         }
         else if (software.Equals("Paper", StringComparison.OrdinalIgnoreCase))
         {
-            downloadUrl = await GetPaperDownloadUrlAsync(version, cancellationToken);
+            downloadUrl = selectedBuild?.DownloadUrl ?? (await GetBuildSelectionAsync(version, software, cancellationToken)).DownloadUrl;
         }
         else if (software.Equals("Fabric", StringComparison.OrdinalIgnoreCase))
         {
-            downloadUrl = await GetFabricDownloadUrlAsync(version, cancellationToken);
+            downloadUrl = selectedBuild?.DownloadUrl ?? (await GetBuildSelectionAsync(version, software, cancellationToken)).DownloadUrl;
         }
         else if (software.Equals("Purpur", StringComparison.OrdinalIgnoreCase))
         {
@@ -167,42 +167,81 @@ public static class MinecraftServerDownloader
             ?? throw new InvalidOperationException($"Minecraft release {version} was not found in Mojang's official version list.");
     }
 
-    private static async Task<string> GetPaperDownloadUrlAsync(string version, CancellationToken cancellationToken)
+    public static async Task<ServerBuildSelection> GetBuildSelectionAsync(string version, string software, CancellationToken cancellationToken = default)
     {
-        using var response = await Client.GetAsync($"https://fill.papermc.io/v3/projects/paper/versions/{Uri.EscapeDataString(version)}/builds", cancellationToken);
-        response.EnsureSuccessStatusCode();
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-        foreach (var build in document.RootElement.EnumerateArray())
+        if (software.Equals("Paper", StringComparison.OrdinalIgnoreCase))
         {
-            if (build.TryGetProperty("channel", out var channel) && channel.GetString() == "STABLE" &&
-                build.TryGetProperty("downloads", out var downloads) &&
-                downloads.TryGetProperty("server:default", out var server) &&
-                server.TryGetProperty("url", out var url))
-                return url.GetString() ?? throw new InvalidDataException("Paper did not provide a download URL.");
+            using var response = await Client.GetAsync($"https://fill.papermc.io/v3/projects/paper/versions/{Uri.EscapeDataString(version)}/builds", cancellationToken);
+            response.EnsureSuccessStatusCode();
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var builds = document.RootElement.EnumerateArray().ToList();
+            var selected = builds.FirstOrDefault(build =>
+                build.TryGetProperty("channel", out var channel) &&
+                channel.GetString()?.Equals("STABLE", StringComparison.OrdinalIgnoreCase) == true);
+            var stable = selected.ValueKind != JsonValueKind.Undefined;
+            if (!stable)
+            {
+                selected = builds.FirstOrDefault(build =>
+                    build.TryGetProperty("channel", out var channel) &&
+                    channel.GetString()?.Equals("BETA", StringComparison.OrdinalIgnoreCase) == true);
+                if (selected.ValueKind == JsonValueKind.Undefined)
+                    selected = builds.FirstOrDefault(build =>
+                        build.TryGetProperty("channel", out var channel) &&
+                        channel.GetString()?.Equals("ALPHA", StringComparison.OrdinalIgnoreCase) == true);
+            }
+
+            if (selected.ValueKind == JsonValueKind.Undefined ||
+                !selected.TryGetProperty("downloads", out var downloads) ||
+                !downloads.TryGetProperty("server:default", out var server) ||
+                !server.TryGetProperty("url", out var url))
+                throw new InvalidOperationException($"Paper has no compatible build for Minecraft {version}.");
+
+            var channelName = selected.TryGetProperty("channel", out var channelElement)
+                ? channelElement.GetString() ?? "UNKNOWN"
+                : "UNKNOWN";
+            var buildVersion = selected.TryGetProperty("id", out var idElement) ? idElement.ToString() : "latest";
+            return new ServerBuildSelection("Paper", version, buildVersion, channelName, url.GetString() ?? throw new InvalidDataException("Paper did not provide a download URL."), stable);
         }
-        throw new InvalidOperationException($"No stable Paper build is available for Minecraft {version}.");
-    }
 
-    private static async Task<string> GetFabricDownloadUrlAsync(string version, CancellationToken cancellationToken)
-    {
-        using var loaderResponse = await Client.GetAsync($"https://meta.fabricmc.net/v2/versions/loader/{Uri.EscapeDataString(version)}", cancellationToken);
-        loaderResponse.EnsureSuccessStatusCode();
-        using var loaderDocument = JsonDocument.Parse(await loaderResponse.Content.ReadAsStringAsync(cancellationToken));
-        var loader = loaderDocument.RootElement.EnumerateArray()
-            .FirstOrDefault(item => item.TryGetProperty("loader", out var value) && value.TryGetProperty("stable", out var stable) && stable.GetBoolean());
-        if (loader.ValueKind == JsonValueKind.Undefined)
-            throw new InvalidOperationException($"No stable Fabric loader is available for Minecraft {version}.");
-        var loaderVersion = loader.GetProperty("loader").GetProperty("version").GetString();
+        if (software.Equals("Fabric", StringComparison.OrdinalIgnoreCase))
+        {
+            using var loaderResponse = await Client.GetAsync($"https://meta.fabricmc.net/v2/versions/loader/{Uri.EscapeDataString(version)}", cancellationToken);
+            loaderResponse.EnsureSuccessStatusCode();
+            using var loaderDocument = JsonDocument.Parse(await loaderResponse.Content.ReadAsStringAsync(cancellationToken));
+            var loaders = loaderDocument.RootElement.EnumerateArray().ToList();
+            var loader = loaders.FirstOrDefault(item =>
+                item.TryGetProperty("loader", out var value) &&
+                value.TryGetProperty("stable", out var stableElement) &&
+                stableElement.GetBoolean());
+            var loaderStable = loader.ValueKind != JsonValueKind.Undefined;
+            if (!loaderStable)
+                loader = loaders.FirstOrDefault();
+            if (loader.ValueKind == JsonValueKind.Undefined)
+                throw new InvalidOperationException($"Fabric has no compatible loader for Minecraft {version}.");
 
-        using var installerResponse = await Client.GetAsync("https://meta.fabricmc.net/v2/versions/installer", cancellationToken);
-        installerResponse.EnsureSuccessStatusCode();
-        using var installerDocument = JsonDocument.Parse(await installerResponse.Content.ReadAsStringAsync(cancellationToken));
-        var installer = installerDocument.RootElement.EnumerateArray()
-            .FirstOrDefault(item => item.TryGetProperty("stable", out var stable) && stable.GetBoolean());
-        if (installer.ValueKind == JsonValueKind.Undefined)
-            throw new InvalidOperationException("No stable Fabric installer is currently available.");
-        var installerVersion = installer.GetProperty("version").GetString();
+            var loaderVersion = loader.GetProperty("loader").GetProperty("version").GetString()
+                ?? throw new InvalidDataException("Fabric did not provide a loader version.");
 
-        return $"https://meta.fabricmc.net/v2/versions/loader/{Uri.EscapeDataString(version)}/{Uri.EscapeDataString(loaderVersion ?? "")}/{Uri.EscapeDataString(installerVersion ?? "")}/server/jar";
+            using var installerResponse = await Client.GetAsync("https://meta.fabricmc.net/v2/versions/installer", cancellationToken);
+            installerResponse.EnsureSuccessStatusCode();
+            using var installerDocument = JsonDocument.Parse(await installerResponse.Content.ReadAsStringAsync(cancellationToken));
+            var installers = installerDocument.RootElement.EnumerateArray().ToList();
+            var installer = installers.FirstOrDefault(item =>
+                item.TryGetProperty("stable", out var stableElement) && stableElement.GetBoolean());
+            var installerStable = installer.ValueKind != JsonValueKind.Undefined;
+            if (!installerStable)
+                installer = installers.FirstOrDefault();
+            if (installer.ValueKind == JsonValueKind.Undefined)
+                throw new InvalidOperationException("Fabric has no available installer.");
+
+            var installerVersion = installer.GetProperty("version").GetString()
+                ?? throw new InvalidDataException("Fabric did not provide an installer version.");
+            var downloadUrl = $"https://meta.fabricmc.net/v2/versions/loader/{Uri.EscapeDataString(version)}/{Uri.EscapeDataString(loaderVersion)}/{Uri.EscapeDataString(installerVersion)}/server/jar";
+            var stable = loaderStable && installerStable;
+            var channel = stable ? "STABLE" : "UNSTABLE";
+            return new ServerBuildSelection("Fabric", version, loaderVersion + " / installer " + installerVersion, channel, downloadUrl, stable);
+        }
+
+        throw new NotSupportedException($"Build-channel discovery is not available for {software}.");
     }
 }
