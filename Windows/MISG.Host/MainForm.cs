@@ -1396,7 +1396,7 @@ public sealed class MainForm : Form
             var network = await Task.Run(() =>
             {
                 var port = profile is null ? null : NetworkStatusService.GetServerPort(directory, profile.Edition);
-                var crossplay = profile is not null && profile.Edition.Equals("Java", StringComparison.OrdinalIgnoreCase) && profile.BedrockCrossplayEnabled;
+                var crossplay = profile is not null && profile.Edition.Equals("Java", StringComparison.OrdinalIgnoreCase) && HasBedrockCrossplayInstalled(directory);
                 var bedrockPort = crossplay ? GetBedrockCrossplayPort(directory) : (int?)null;
                 var localAddress = NetworkStatusService.GetLocalAddress();
                 var serviceRunning = PlayitAgentService.IsServiceRunning();
@@ -1436,6 +1436,16 @@ public sealed class MainForm : Form
                 _playitIp.Text = "Playit IP: Status unavailable";
             }
         }
+    }
+
+    private static bool HasBedrockCrossplayInstalled(string directory)
+    {
+        var geyserInstallations = new[]
+        {
+            (Jar: Path.Combine(directory, "plugins", "Geyser-Spigot.jar"), Config: Path.Combine(directory, "plugins", "Geyser-Spigot", "config.yml")),
+            (Jar: Path.Combine(directory, "mods", "Geyser-Fabric.jar"), Config: Path.Combine(directory, "config", "Geyser-Fabric", "config.yml"))
+        };
+        return geyserInstallations.Any(item => File.Exists(item.Jar) && File.Exists(item.Config));
     }
 
     private static int GetBedrockCrossplayPort(string directory)
