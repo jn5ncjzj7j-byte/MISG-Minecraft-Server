@@ -440,12 +440,17 @@ public sealed class MainForm : Form
             _runners.TryGetValue(profile.Id, out var runner) && runner.IsRunning ? runner.GetMetricsSummary() : "Offline")).ToList();
     }
 
-    public Task StartWebServerAsync(string id)
+    public async Task StartWebServerAsync(string id)
     {
         if (InvokeRequired)
-            return (Task)Invoke(new Func<Task>(() => StartWebServerAsync(id)));
+        {
+            await (Task)Invoke(new Func<Task>(() => StartWebServerAsync(id)));
+            return;
+        }
         var profile = _store.Load().FirstOrDefault(item => item.Id == id) ?? throw new InvalidOperationException("Server profile not found.");
-        return StartServerAsync(profile);
+        await StartServerAsync(profile);
+        if (!IsRunning(profile))
+            throw new InvalidOperationException("MISG could not start this server. Check the local MISG console for details.");
     }
 
     public async Task StopWebServerAsync(string id)
