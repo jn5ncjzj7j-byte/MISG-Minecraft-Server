@@ -2,7 +2,7 @@
 
 ## Development & Fix Progress
 
-**Current development build:** `v0.4.10-dev2` · [Dev2 release preparation](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/23)
+**Current development build:** `v0.4.10-dev3` · [Web Only and LAN dashboard work](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/25)
 
 | Issue group | Reported problem / change | Implementation | Windows verification | Status |
 |---|---|---:|---:|---|
@@ -11,16 +11,20 @@
 | Existing issue | Download progress appeared before starting, sat behind controls, and repeated transfer size | 100% | Pending | UI changes included in PR #20 |
 | New issue | Bedrock add-on search showed duplicate entries and looked too much like the Java mod browser | 100% | Pending | De-duplication and Bedrock-specific UI included in PR #20 |
 | New issue | Use a compatible unstable server build only when no stable build exists, with a warning and confirmation first | 100% | Pending | Stable-first fallback and confirmation included in PR #20 |
-| CI | Windows Host, Agent, Setup, and package build | 100% | Passed | GitHub Actions run #367 |
-| Bootstrap Setup update flow | Download latest published stable or development package, verify SHA-256, and install/repair the selected MISG folder | 100% | Pending | Source implemented; published-release and Windows update flow still need verification |\n| System tray icon | Show the MISG logo while the Host is running and allow opening or exiting from the tray menu | 100% | Pending | Tray icon is made visible during normal app launch; runtime test pending |\n| Web Only installer mode | Offer a browser-only management installation without the full desktop dashboard | 0% | Not tested | Planned; not implemented yet |\n| LAN Web Host | Serve the management UI to other devices on the same LAN with PIN protection and an automatically selected free port | 0% | Not tested | Planned; not implemented yet |\n| Dev2 release | Publish `v0.4.10-dev2` as a GitHub prerelease with Setup, package and SHA-256 assets | 0% | Not applicable | Workflow prepared; tag push and release verification pending |
+| CI | Windows Host, Agent, Setup, and package build | 100% | Passed | GitHub Actions run #386 passed for the Web Only branch |
+| Bootstrap Setup update flow | Download latest published stable or development package, verify SHA-256, and install/repair the selected MISG folder | 100% | Pending | Source implemented; published-release and Windows update flow still need verification |
+| System tray icon | Show the MISG logo while the Host is running and allow opening or exiting from the tray menu | 100% | Pending | Tray icon is made visible during normal app launch; runtime test pending |
+| Separate network address copy | Show independent Java Playit, Bedrock Playit, and Local IP rows with separate copy controls | 100% | Pending | Included in PR #25; Windows runtime test pending |
+| Web Only installer mode | Offer a browser-only management installation without the full desktop dashboard | 90% | Pending | Setup choice and dedicated shortcut implemented; Windows install/startup test pending |
+| LAN Web Host | Serve the management UI to trusted devices on the same LAN with PIN protection and a dynamically assigned port | 85% | Pending | Dashboard, session login, server actions and command input implemented; HTTPS and QR code not included |
+| Web dashboard security | Limit repeated PIN attempts, expire sessions, prevent dynamic HTML injection, and avoid port-selection race | 90% | Pending | Hardening changes added; Windows/LAN security testing pending |
+| Dev3 release | Publish `v0.4.10-dev3` as a GitHub prerelease with Setup, package and SHA-256 assets | 0% | Not applicable | Awaiting PR review, merge, tag and release verification |
 
 **How progress is counted:** Implementation is the percentage of the requested code change completed, not a runtime test score. Windows verification remains **Pending** until the behavior is tested on a real Windows PC. CI passing confirms the automated build/package workflow only; it does not prove runtime behavior.
-
 
 See [CHANGELOG.md](CHANGELOG.md) for release changes and version history.
 
 > **Language:** [English](README.md) · [ภาษาไทย](README.th.md)
-
 A Windows application for creating and managing Minecraft Java Edition, Bedrock Edition, or crossplay servers. Choose where server files and data are stored: a folder on your PC, an external drive, or a USB drive.
 
 <details>
