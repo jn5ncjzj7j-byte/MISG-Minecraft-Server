@@ -33,7 +33,7 @@ public static class JavaServerSoftwareInstaller
             var promos = document.RootElement.GetProperty("promos");
             var recommended = GetPromotion(promos, minecraftVersion + "-recommended");
             var latest = GetPromotion(promos, minecraftVersion + "-latest");
-            var build = recommended ?? latest;
+            var build = !string.IsNullOrWhiteSpace(recommended) ? recommended : latest;
             if (string.IsNullOrWhiteSpace(build))
                 throw new InvalidOperationException("Forge does not publish a compatible build for Minecraft " + minecraftVersion + ".");
             var stable = !string.IsNullOrWhiteSpace(recommended);
