@@ -22,6 +22,7 @@ public sealed class ModrinthDownloaderForm : Form
     private readonly Button _updatesButton = new();
     private readonly Label _status = new();
     private readonly ProgressBar _progress = new();
+    private readonly Label _progressPercent = new();
     private readonly bool _plugins;
     private string Loader => _plugins ? "paper" : _profile.ServerSoftware.ToLowerInvariant();
     private readonly Dictionary<string, Bitmap> _icons = new();
@@ -149,11 +150,12 @@ public sealed class ModrinthDownloaderForm : Form
         resultsPanel.Controls.Add(_results);
         root.Controls.Add(resultsPanel, 0, 2);
 
-        var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(0, 10, 0, 0) };
+        var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, Padding = new Padding(0, 10, 0, 0) };
         bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
         bottom.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-        bottom.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        bottom.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        bottom.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         _versions.Dock = DockStyle.Fill;
         _versions.DropDownStyle = ComboBoxStyle.DropDownList;
         _versions.BackColor = _surface;
@@ -175,9 +177,19 @@ public sealed class ModrinthDownloaderForm : Form
         _status.Dock = DockStyle.Fill;
         _status.TextAlign = ContentAlignment.MiddleLeft;
         bottom.Controls.Add(_status, 0, 1);
+        bottom.SetColumnSpan(_status, 2);
+        var progressPanel = new Panel { Dock = DockStyle.Fill, Visible = false };
         _progress.Dock = DockStyle.Fill;
-        _progress.Margin = new Padding(10, 6, 0, 6);
-        bottom.Controls.Add(_progress, 1, 1);
+        _progress.Margin = new Padding(0, 4, 78, 4);
+        progressPanel.Controls.Add(_progress);
+        _progressPercent.Text = "0%";
+        _progressPercent.ForeColor = _muted;
+        _progressPercent.TextAlign = ContentAlignment.MiddleRight;
+        _progressPercent.Dock = DockStyle.Right;
+        _progressPercent.Width = 64;
+        progressPanel.Controls.Add(_progressPercent);
+        bottom.Controls.Add(progressPanel, 0, 2);
+        bottom.SetColumnSpan(progressPanel, 2);
         root.Controls.Add(bottom, 0, 3);
     }
 
@@ -427,6 +439,9 @@ public sealed class ModrinthDownloaderForm : Form
         _searchButton.Enabled = false;
         _updatesButton.Enabled = false;
         _progress.Value = 0;
+        if (_progress.Parent is not null)
+            _progress.Parent.Visible = true;
+        _progressPercent.Text = "0%";
         var stagingDirectory = Path.Combine(Path.GetTempPath(), "MISG-Modrinth-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -456,7 +471,8 @@ public sealed class ModrinthDownloaderForm : Form
 
             if (resolution.Files.Count == 0)
             {
-                _progress.Value = 100;
+                if (_progress.Parent is not null)
+                    _progress.Parent.Visible = false;
                 _status.ForeColor = Color.FromArgb(116, 235, 158);
                 _status.Text = "All selected mods and required dependencies are already installed.";
                 return;
@@ -517,6 +533,7 @@ public sealed class ModrinthDownloaderForm : Form
                         {
                             var fileProgress = (int)Math.Clamp(total * 100 / length, 0, 100);
                             _progress.Value = Math.Clamp((index * 100 + fileProgress) / resolution.Files.Count, 0, 100);
+                            _progressPercent.Text = _progress.Value.ToString() + "%";
                         }
                     }
                     if (total < 4)
@@ -548,6 +565,7 @@ public sealed class ModrinthDownloaderForm : Form
             RefreshInstalledProjects();
             _results.Invalidate();
             _progress.Value = 100;
+            _progressPercent.Text = "100%";
             _status.ForeColor = Color.FromArgb(116, 235, 158);
             _status.Text = "Installed " + resolution.Files.Count + " add-on(s), including required dependencies. Restart the server to load them.";
         }
