@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MISG.WebHost</AssemblyName>
     <RootNamespace>MISG.WebHost</RootNamespace>
-    <ApplicationIcon>../MISG.Host/Assets\\logo.ico</ApplicationIcon>
+    <ApplicationIcon>../MISG.Host/Assets/logo.ico</ApplicationIcon>
     <Version>0.4.10-dev4</Version>
   </PropertyGroup>
   <ItemGroup>
