@@ -72,6 +72,8 @@ jobs:
           dotnet-version: 8.0.x
       - name: Publish portable MISG server app
         run: dotnet publish Windows/MISG.Host/MISG.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$env:MISG_VERSION -o publish
+      - name: Publish standalone MISG Web Host
+        run: dotnet publish Windows/MISG.WebHost/MISG.WebHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$env:MISG_VERSION -o publish
       - name: Publish Windows USB automation agent
         run: dotnet publish Windows/MISG.Agent/MISG.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$env:MISG_VERSION -o publish
       - name: Publish standalone MISG USB setup app
@@ -85,7 +87,7 @@ jobs:
           $sdkPattern = "$env:ProgramFiles(x86)\\Windows Kits\\10\\bin\\*\\x64\\signtool.exe"
           $signTool = Get-ChildItem $sdkPattern | Sort-Object FullName -Descending | Select-Object -First 1
           if (!$signTool) { throw 'Windows SDK SignTool was not found.' }
-          $files = @('publish/MISG.Host.exe', 'publish/MISG.Agent.exe', 'setup-publish/MISG.Setup.exe')
+          $files = @('publish/MISG.Host.exe', 'publish/MISG.WebHost.exe', 'publish/MISG.Agent.exe', 'setup-publish/MISG.Setup.exe')
           foreach ($file in $files) {
             & $signTool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $certificatePath /p $env:MISG_SIGNING_CERTIFICATE_PASSWORD $file
             if ($LASTEXITCODE -ne 0) { throw "Code signing failed for $file" }
@@ -102,6 +104,7 @@ jobs:
         run: |
           $required = @(
             "publish/MISG.Host.exe",
+            "publish/MISG.WebHost.exe",
             "publish/MISG.Agent.exe",
             "publish/Assets/logo.png",
             "publish/Assets/logo.ico",
@@ -116,8 +119,13 @@ jobs:
         shell: pwsh
         run: |
           Compress-Archive -Path publish/* -DestinationPath MISG-Minecraft-USB-Windows-x64.zip -CompressionLevel Optimal
-          $hash = (Get-FileHash MISG-Minecraft-USB-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  MISG-Minecraft-USB-Windows-x64.zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+          New-Item -ItemType Directory -Path web-only-package | Out-Null
+          Copy-Item publish/MISG.WebHost.exe web-only-package/MISG.WebHost.exe
+          Compress-Archive -Path web-only-package/* -DestinationPath MISG-WebOnly-Windows-x64.zip -CompressionLevel Optimal
+          $fullHash = (Get-FileHash MISG-Minecraft-USB-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $webHash = (Get-FileHash MISG-WebOnly-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$fullHash  MISG-Minecraft-USB-Windows-x64.zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+          "$webHash  MISG-WebOnly-Windows-x64.zip" | Add-Content SHA256SUMS.txt -Encoding ascii
       - name: Upload standalone setup and build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -125,6 +133,7 @@ jobs:
           path: |
             setup-publish/MISG.Setup.exe
             MISG-Minecraft-USB-Windows-x64.zip
+            MISG-WebOnly-Windows-x64.zip
             SHA256SUMS.txt
             publish/
           if-no-files-found: error
@@ -137,4 +146,5 @@ jobs:
           files: |
             setup-publish/MISG.Setup.exe
             MISG-Minecraft-USB-Windows-x64.zip
+            MISG-WebOnly-Windows-x64.zip
             SHA256SUMS.txt
