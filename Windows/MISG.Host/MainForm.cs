@@ -334,7 +334,7 @@ public sealed class MainForm : Form
 
         var playitButton = MakeButton("Connect Playit", Color.FromArgb(55, 62, 78), Color.White);
         playitButton.Size = new Size(145, 42);
-        playitButton.Click += (_, _) => { if (PlayitAgentService.ConnectIfInstalled(GetSelectedPlayitPort())) AppendConsole("Playit opened for setup. Its window will close after the selected server tunnel is connected; the background service will remain running."); else { using var setup = new PlayitSetupForm(); setup.ShowDialog(this); } };
+        playitButton.Click += async (_, _) => await ConnectPlayitAsync();
         playitButton.Dock = DockStyle.Fill;
         playitButton.Margin = new Padding(3, 0, 3, 0);
         playitButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
@@ -1325,6 +1325,37 @@ public sealed class MainForm : Form
             return null;
         var directory = _store.GetDirectory(profile);
         return NetworkStatusService.GetServerPort(directory, profile.Edition);
+    }
+
+    private async Task ConnectPlayitAsync()
+    {
+        var port = GetSelectedPlayitPort();
+        var connected = await Task.Run(() => PlayitAgentService.ConnectIfInstalled(port));
+        if (!connected)
+        {
+            using var setup = new PlayitSetupForm();
+            setup.ShowDialog(this);
+            await UpdateNetworkInformationAsync(_profiles.SelectedItem as ServerProfile);
+            return;
+        }
+
+        AppendConsole("Playit is starting. Waiting for the selected server tunnel address...");
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            await UpdateNetworkInformationAsync(_profiles.SelectedItem as ServerProfile);
+            var address = _playitIp.Text;
+            if (!address.EndsWith("Not connected", StringComparison.OrdinalIgnoreCase) &&
+                !address.EndsWith("Waiting for tunnel", StringComparison.OrdinalIgnoreCase) &&
+                !address.EndsWith("Status unavailable", StringComparison.OrdinalIgnoreCase) &&
+                !address.EndsWith("Checking...", StringComparison.OrdinalIgnoreCase))
+            {
+                AppendConsole(address);
+                return;
+            }
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+
+        AppendConsole("Playit is running, but the tunnel address has not appeared yet. MISG will keep refreshing it.");
     }
 
     private async Task UpdateNetworkInformationAsync(ServerProfile? profile)
