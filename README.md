@@ -1,5 +1,24 @@
 # MISG Minecraft Server Manager
 
+## Development & Fix Progress
+
+**Current development build:** `v0.4.10-dev` · [Combined pull request #20](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/20)
+
+| Work area | Progress |
+|---|---|
+| New issue fixes | Changes are included in PR #20; awaiting CI and Windows verification |
+| Existing issue fixes | Dashboard usage layout, Playit detection/reuse, and download progress UI changes are included in PR #20 |
+| Bedrock add-on browser | Duplicate result filtering and Bedrock-specific UI changes are included in PR #20 |
+| Stable/unstable server builds | Stable-first selection and confirmation before unstable fallback are included in PR #20 |
+| GitHub Actions | Check the PR for the latest combined-branch build result |
+| Windows runtime testing | Awaiting hands-on verification; not yet claimed as tested |
+| Release | Development PR only; no `v0.4.10-dev` release has been published |
+
+This tracker covers both newly reported issues and previously reported issues being fixed. A code change is not marked as tested until the relevant Windows behavior has been verified.
+
+See [CHANGELOG.md](CHANGELOG.md) for the development change list.
+
+
 See [CHANGELOG.md](CHANGELOG.md) for release changes and version history.
 
 > **Language:** [English](README.md) · [ภาษาไทย](README.th.md)
