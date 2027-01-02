@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MISG.WebHost</AssemblyName>
+    <RootNamespace>MISG.WebHost</RootNamespace>
+    <ApplicationIcon>../MISG.Host/Assets/logo.ico</ApplicationIcon>
+    <Version>0.4.10-dev4</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../MISG.Host/MISG.Host.csproj" />
+  </ItemGroup>
+</Project>

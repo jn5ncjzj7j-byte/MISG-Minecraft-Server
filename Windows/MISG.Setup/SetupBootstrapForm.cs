@@ -11,7 +11,6 @@ namespace MISG.Setup;
 internal sealed class SetupBootstrapForm : Form
 {
     private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-Server";
-    private const string PackageName = "MISG-Minecraft-USB-Windows-x64.zip";
     private static readonly HttpClient Client = CreateHttpClient();
     private readonly TextBox _destination = new();
     private readonly CheckBox _shortcuts = new();
@@ -132,12 +131,13 @@ internal sealed class SetupBootstrapForm : Form
         }
 
         _install.Enabled = false;
+        var packageName = _webOnlyMode.Checked ? "MISG-WebOnly-Windows-x64.zip" : "MISG-Minecraft-USB-Windows-x64.zip";
         SetProgress(0, "Preparing installation...");
         var work = Path.Combine(Path.GetTempPath(), "MISG-Setup-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(work);
-            var archive = Path.Combine(work, PackageName);
+            var archive = Path.Combine(work, packageName);
             var checksumFile = Path.Combine(work, "SHA256SUMS.txt");
             var extract = Path.Combine(work, "package");
 
@@ -149,12 +149,12 @@ internal sealed class SetupBootstrapForm : Form
                 throw new InvalidDataException("GitHub did not return a valid release list.");
             var release = releases.RootElement.EnumerateArray().FirstOrDefault(item =>
                 !item.GetProperty("draft").GetBoolean() &&
-                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == PackageName) &&
+                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == packageName) &&
                 item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == "SHA256SUMS.txt"));
             if (release.ValueKind == JsonValueKind.Undefined)
                 throw new InvalidDataException("No published MISG release package was found. Publish a versioned release first.");
             var assets = release.GetProperty("assets").EnumerateArray().ToList();
-            var package = assets.FirstOrDefault(item => item.GetProperty("name").GetString() == PackageName);
+            var package = assets.FirstOrDefault(item => item.GetProperty("name").GetString() == packageName);
             var checksums = assets.FirstOrDefault(item => item.GetProperty("name").GetString() == "SHA256SUMS.txt");
             if (package.ValueKind == JsonValueKind.Undefined || checksums.ValueKind == JsonValueKind.Undefined)
                 throw new InvalidDataException("No published MISG release package was found. Publish a versioned release first.");
@@ -172,7 +172,7 @@ internal sealed class SetupBootstrapForm : Form
                 SetProgress(Math.Clamp(value, 62, 67), "Downloading package checksum...", $"{FormatBytes(received)} / {FormatBytes(total)}");
             });
 
-            var line = (await File.ReadAllLinesAsync(checksumFile)).FirstOrDefault(value => value.EndsWith("  " + PackageName, StringComparison.Ordinal));
+            var line = (await File.ReadAllLinesAsync(checksumFile)).FirstOrDefault(value => value.EndsWith("  " + packageName, StringComparison.Ordinal));
             var expected = line?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
             if (string.IsNullOrWhiteSpace(expected) || expected.Length != 64)
                 throw new InvalidDataException("The release checksum is missing or invalid.");
@@ -188,13 +188,14 @@ internal sealed class SetupBootstrapForm : Form
             SetProgress(74, "Extracting installation files...");
             Directory.CreateDirectory(extract);
             ZipFile.ExtractToDirectory(archive, extract);
-            if (!File.Exists(Path.Combine(extract, "MISG.Host.exe")))
-                throw new InvalidDataException("The package is missing MISG.Host.exe.");
+            var webOnly = _webOnlyMode.Checked;
+            var executableName = webOnly ? "MISG.WebHost.exe" : "MISG.Host.exe";
+            if (!File.Exists(Path.Combine(extract, executableName)))
+                throw new InvalidDataException("The selected package is missing " + executableName + ".");
 
             SetProgress(86, "Copying MISG into the selected folder...");
-            var webOnly = _webOnlyMode.Checked;
             PortableSetupService.CopyUsbToUsb(extract, _destination.Text, _shortcuts.Checked || webOnly, webOnly);
-            var installedExe = Path.Combine(_destination.Text, "MISG", "MISG.Host.exe");
+            var installedExe = Path.Combine(_destination.Text, "MISG", executableName);
             if (!File.Exists(installedExe))
                 throw new FileNotFoundException("MISG was not found after installation.");
 

@@ -1,26 +1,43 @@
 # MISG Minecraft Server Manager
 
-## Development & Fix Progress
+## Overall project progress
 
-**Current development build:** `v0.4.10-dev3` · [Web Only and LAN dashboard work](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/25)
+**Overall project progress: 78% (39 of 50 milestones complete).**
 
-| Issue group | Reported problem / change | Implementation | Windows verification | Status |
-|---|---|---:|---:|---|
-| Existing issue | RAM usage label overlapped the server title/version | 100% | Pending | Code included in PR #20 |
-| Existing issue | Playit should detect and reuse an existing local installation, then connect and retrieve the tunnel address | 100% | Pending | Code included in PR #20 |
-| Existing issue | Download progress appeared before starting, sat behind controls, and repeated transfer size | 100% | Pending | UI changes included in PR #20 |
-| New issue | Bedrock add-on search showed duplicate entries and looked too much like the Java mod browser | 100% | Pending | De-duplication and Bedrock-specific UI included in PR #20 |
-| New issue | Use a compatible unstable server build only when no stable build exists, with a warning and confirmation first | 100% | Pending | Stable-first fallback and confirmation included in PR #20 |
-| CI | Windows Host, Agent, Setup, and package build | 100% | Passed | GitHub Actions run #386 passed for the Web Only branch |
-| Bootstrap Setup update flow | Download latest published stable or development package, verify SHA-256, and install/repair the selected MISG folder | 100% | Pending | Source implemented; published-release and Windows update flow still need verification |
-| System tray icon | Show the MISG logo while the Host is running and allow opening or exiting from the tray menu | 100% | Pending | Tray icon is made visible during normal app launch; runtime test pending |
-| Separate network address copy | Show independent Java Playit, Bedrock Playit, and Local IP rows with separate copy controls | 100% | Pending | Included in PR #25; Windows runtime test pending |
-| Web Only installer mode | Offer a browser-only management installation without the full desktop dashboard | 90% | Pending | Setup choice and dedicated shortcut implemented; Windows install/startup test pending |
-| LAN Web Host | Serve the management UI to trusted devices on the same LAN with PIN protection and a dynamically assigned port | 85% | Pending | Dashboard, session login, server actions and command input implemented; HTTPS and QR code not included |
-| Web dashboard security | Limit repeated PIN attempts, expire sessions, prevent dynamic HTML injection, and avoid port-selection race | 90% | Pending | Hardening changes added; Windows/LAN security testing pending |
-| Dev3 release | Publish `v0.4.10-dev3` as a GitHub prerelease with Setup, package and SHA-256 assets | 0% | Not applicable | Awaiting PR review, merge, tag and release verification |
+This single percentage covers the existing Windows application, the separate Web Only host, installer/package work, automated build validation, and real Windows verification. Individual checklist items do not use percentages. CI success does not count as real-device verification.
 
-**How progress is counted:** Implementation is the percentage of the requested code change completed, not a runtime test score. Windows verification remains **Pending** until the behavior is tested on a real Windows PC. CI passing confirms the automated build/package workflow only; it does not prove runtime behavior.
+<details>
+<summary>Implemented scope</summary>
+
+- [x] Windows Desktop Host, USB Agent, and Bootstrap Setup.
+- [x] Minecraft Java and Bedrock profile management, server process control, and portable storage.
+- [x] Java runtime management, server software setup, crossplay configuration, backups, and server utilities.
+- [x] Separate `MISG.WebHost.exe` project that does not launch the full `MainForm`.
+- [x] Minimal WebHost window showing dashboard URL, port, and PIN with copy controls.
+- [x] Single-instance activation so a second launch brings the existing WebHost window forward.
+- [x] Fresh PIN per WebHost session and a dynamically selected port that differs from the previous session.
+- [x] Browser dashboard server listing, start/stop, and console command endpoints.
+- [x] Separate Web Only package containing the standalone WebHost executable.
+
+</details>
+
+<details>
+<summary>Remaining verification and release work</summary>
+
+- [x] Confirm the new WebHost and Setup projects publish successfully in GitHub Actions.
+- [ ] Verify Web Only package contents and SHA-256 validation.
+- [ ] Test repeated launch and activation of the first WebHost window on Windows.
+- [ ] Test that closing all WebHost instances allows a new PIN and port on the next launch.
+- [ ] Test LAN access and PIN login from another device, and confirm public IP requests are blocked.
+- [ ] Test server list, start, stop, and console commands through the browser.
+- [ ] Test fresh Web Only installation on USB and confirm no Desktop Host files are installed.
+- [ ] Regression-test the unchanged Desktop App installation path.
+- [ ] Complete Windows runtime and removable-drive verification.
+- [ ] Publish a development release after the build and package checks pass.
+
+</details>
+
+> **Development target:** `v0.4.10-dev4`. The code changes are not considered tested and working until the automated build and hands-on Windows checks pass.
 
 See [CHANGELOG.md](CHANGELOG.md) for release changes and version history.
 
@@ -30,7 +47,7 @@ A Windows application for creating and managing Minecraft Java Edition, Bedrock 
 <details>
 <summary>Current status</summary>
 
-The current Windows source includes the Host app, USB automation Agent, and single-file Setup app. The Setup app downloads the published package, checks its SHA-256 checksum, and installs it to a selected USB drive or any writable local folder. MISG can also use an existing folder as its data location, so a USB drive is optional. Copy, repair/update, and shortcuts for local-folder and removable-drive installs are implemented in the source.
+The current Windows source includes the Desktop Host app, USB automation Agent, single-file Setup app, and a separate `MISG.WebHost.exe` project for Web Only installations. The Setup app downloads the published package, checks its SHA-256 checksum, and installs it to a selected USB drive or any writable local folder. MISG can also use an existing folder as its data location, so a USB drive is optional. Copy, repair/update, and shortcuts for local-folder and removable-drive installs are implemented in the source.
 
 Server features currently present in the source:
 
@@ -58,7 +75,7 @@ Server features currently present in the source:
 
 These are source-code implementation claims, not a claim that every feature has passed Windows runtime testing. Bedrock downloads currently calculate and record a SHA-256 value; they do not verify it against a separately published trusted checksum. The source now supports resumable HTTPS downloads for Java and Bedrock server packages when the publisher supports HTTP Range requests. These download paths still require hands-on Windows verification. Geyser/Floodgate crossplay setup currently supports Paper and Fabric.
 
-**Build status:** GitHub Actions run #330 completed successfully for commit `579641eb0356e0eda5de491a415de13954fab51d`. The Windows Host, Agent, Setup, publish verification, package creation, and artifact upload all passed. This confirms the CI build/publish steps passed; it does not prove the app works on a real PC or USB drive.
+**Build status:** GitHub Actions run #410 passed for the current WebHost changes. Host, WebHost, Agent, and Setup publishing, output verification, full and Web Only package creation, SHA-256 generation, and artifact upload all passed. This confirms CI build/package success only; real Windows runtime behavior remains unverified.
 
 **Runtime verification:** Windows installation, server creation/startup, software installers, Bedrock download, backup restore, Playit, automatic restart, USB removal/reconnection, and uninstall still need hands-on Windows testing. No Windows runtime test is claimed as completed.
 
@@ -69,7 +86,7 @@ These are source-code implementation claims, not a claim that every feature has 
 <details>
 <summary>Platform scope and repository architecture</summary>
 
-MISG is maintained in one repository. The current release target is **Windows only**. All Windows application source projects are grouped under `Windows/`: `MISG.Host`, `MISG.Agent`, and `MISG.Setup`. The build workflow and documentation remain at the repository root.
+MISG is maintained in one repository. The current release target is **Windows only**. All Windows application source projects are grouped under `Windows/`: `MISG.Host`, `MISG.WebHost`, `MISG.Agent`, and `MISG.Setup`. The build workflow and documentation remain at the repository root.
 
 Linux is a possible future target. When Linux support is started, it should be added inside this repository as a separate platform implementation. Shared server-management logic should be extracted or reused where it is genuinely platform-independent, while installers, process management, file-system integration, and desktop integration remain platform-specific. Do not add placeholder Linux binaries or claim Linux support before they are implemented and tested.
 
@@ -119,7 +136,7 @@ Use a USB 3.0 or faster drive. A portable SSD is preferable for large worlds and
 4. The setup downloads and verifies the application package automatically. It uses a temporary folder on the PC and removes it after installation.
 5. Open MISG from the USB or use the shortcut you selected.
 
-A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable folder or USB drive.
+Setup offers two installation types: Desktop App downloads the full package, while Web Only downloads `MISG-WebOnly-Windows-x64.zip`, which contains only the standalone `MISG.WebHost.exe`. The WebHost uses the selected MISG folder and its existing server data. A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable folder or USB drive.
 
 </details>
 
@@ -130,7 +147,8 @@ The application and its data are stored in the location you choose. This can be 
 
 ```
 MISG/
-  MISG.Host.exe
+  MISG.Host.exe (Desktop App installation)
+  MISG.WebHost.exe (Web Only installation)
   MISG-PORTABLE.ID
   data/
     profiles/
@@ -160,7 +178,7 @@ MISG does not bundle Minecraft server binaries. Obtain server software from its 
 
 A server may be reachable by other devices on the local network. Router port forwarding is not configured automatically. The optional Playit onboarding explains how to use the third-party service; users still need to sign in and configure their own tunnel. Windows Firewall may ask for permission when a server starts.
 
-**Planned Web Only mode:** the Windows host PC runs the MISG web service, while phones, tablets, and other PCs on the same LAN open its displayed local-network URL in a browser. The service will select an available port automatically at startup, keep that port for the lifetime of the running service, and display the actual URL only after the listener is ready. A restart may select a different port. LAN access must require an access PIN/code; no router port forwarding or public internet exposure is intended. This is a planned feature and is not yet implemented or verified.
+**Web Only mode:** the Windows host PC runs the separate `MISG.WebHost.exe` process; it does not launch the Desktop Host window. The small WebHost window displays the local-network URL, selected port, and session PIN with copy controls. A second launch signals and activates the first window instead of starting another listener. Each new session creates a new PIN and selects a port different from the previous session. Devices on the same trusted LAN can use the browser dashboard to list servers, start/stop them, and send console commands. The dashboard currently uses HTTP and is intended for a trusted LAN only; do not expose it to the public internet. The new implementation is awaiting automated build and hands-on Windows/LAN verification.
 
 </details>
 
@@ -171,6 +189,7 @@ Run these commands from the repository root in PowerShell:
 
 ```powershell
 dotnet publish Windows/MISG.Host/MISG.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+dotnet publish Windows/MISG.WebHost/MISG.WebHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 dotnet publish Windows/MISG.Agent/MISG.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o setup-publish
 ```
@@ -180,9 +199,9 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>Roadmap</summary>
 
-**Version 1 implementation roadmap: 100% (31 of 31 scoped implementation milestones have source-code implementations).**
+**Implementation roadmap**
 
-This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. The LAN Web Only mode, browser-only installer selection, LAN authentication, and dynamic-port web host are planned separately from the completed v1 implementation scope and are not included in the 31/31 v1 percentage. The progress table tracks these separately at 0% until code is implemented.
+The checkboxes below describe implementation and verification status. The single overall project percentage is shown at the top of this README; individual sections do not have separate percentages.
 
 - [x] Windows Host, automation Agent, and Setup application structure
 - [x] Portable USB data layout and server profile management
@@ -215,12 +234,15 @@ This percentage covers the agreed Windows v1 feature scope only. It is not a tes
 - [x] Separate English and Thai documentation with collapsible sections
 - [x] Resume interrupted server/package downloads where the source supports HTTP range requests
 - [x] Bedrock MCPEDL add-on/resource-pack browser, multi-select downloads, safe pack installation, and world activation
-**Release verification and later-version work (not counted as v1 implementation milestones):**
+- [x] Separate WebHost executable, minimal control window, single-instance activation, session PIN, and fresh dynamic port
+- [x] Web dashboard server list, start/stop, and console command API
+- [x] Web Only-specific installer package and Setup selection
+**Release verification and remaining work:**
 
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
 - [ ] Complete USB portability tests across different PCs, drive letters, reconnects, and uninstall scenarios
 - [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
-- [ ] Add LAN Web Only management for trusted devices, with automatic available-port selection, a displayed LAN URL, and PIN/code authentication
+- [ ] Verify Web Only installation, single-instance behavior, session PIN/port changes, and browser access from another LAN device
 
 </details>
 

@@ -16,7 +16,17 @@ public static class PortableSetupService
             throw new InvalidOperationException("Choose a different destination folder. The source and destination cannot overlap.");
 
         Directory.CreateDirectory(target);
-        CopyDirectory(source, target);
+        if (webOnly)
+        {
+            var webHost = Path.Combine(source, "MISG.WebHost.exe");
+            if (!File.Exists(webHost))
+                throw new FileNotFoundException("MISG Web Host executable was not found.", webHost);
+            File.Copy(webHost, Path.Combine(target, "MISG.WebHost.exe"), true);
+        }
+        else
+        {
+            CopyDirectory(source, target);
+        }
         var settingsFile = Path.Combine(source, "misg.settings");
         var dataRoot = File.Exists(settingsFile) ? File.ReadAllText(settingsFile).Trim() : PortablePaths.Root;
         var dataSource = Path.Combine(dataRoot, "data");
@@ -29,7 +39,7 @@ public static class PortableSetupService
         if (createShortcuts)
             CreateLaunchers(target, webOnly);
 
-        var executable = Path.Combine(target, "MISG.Host.exe");
+        var executable = Path.Combine(target, webOnly ? "MISG.WebHost.exe" : "MISG.Host.exe");
         if (!File.Exists(executable))
             throw new FileNotFoundException("MISG executable was not copied to the destination folder.", executable);
 
@@ -47,11 +57,21 @@ public static class PortableSetupService
             throw new InvalidOperationException("Choose two different storage locations.");
 
         if (!File.Exists(Path.Combine(source, "MISG-PORTABLE.ID")) &&
-            !File.Exists(Path.Combine(source, "MISG.Host.exe")))
-            throw new DirectoryNotFoundException("The source folder does not contain a MISG installation.");
+            !File.Exists(Path.Combine(source, webOnly ? "MISG.WebHost.exe" : "MISG.Host.exe")))
+            throw new DirectoryNotFoundException("The source folder does not contain the selected MISG installation type.");
 
         Directory.CreateDirectory(target);
-        CopyDirectory(source, target);
+        if (webOnly)
+        {
+            var webHost = Path.Combine(source, "MISG.WebHost.exe");
+            if (!File.Exists(webHost))
+                throw new FileNotFoundException("MISG Web Host executable was not found.", webHost);
+            File.Copy(webHost, Path.Combine(target, "MISG.WebHost.exe"), true);
+        }
+        else
+        {
+            CopyDirectory(source, target);
+        }
         var settingsFile = Path.Combine(source, "misg.settings");
         if (File.Exists(settingsFile))
         {
@@ -91,7 +111,7 @@ public static class PortableSetupService
 
     private static void CreateLaunchers(string installDirectory, bool webOnly = false)
     {
-        var executable = Path.Combine(installDirectory, "MISG.Host.exe");
+        var executable = Path.Combine(installDirectory, webOnly ? "MISG.WebHost.exe" : "MISG.Host.exe");
         var iconPath = Path.Combine(installDirectory, "Assets", "logo.ico");
         var iconLocation = File.Exists(iconPath) ? iconPath : executable;
         if (!File.Exists(executable))
@@ -103,7 +123,7 @@ public static class PortableSetupService
         Directory.CreateDirectory(startMenu);
 
         var shortcutName = webOnly ? "MISG Web Dashboard.lnk" : "MISG.lnk";
-        var arguments = webOnly ? "--web-only" : "";
+        var arguments = "";
         TryCreateWindowsShortcut(Path.Combine(installDirectory, shortcutName), executable, installDirectory, iconLocation, arguments);
         TryCreateWindowsShortcut(Path.Combine(desktop, shortcutName), executable, installDirectory, iconLocation, arguments);
         TryCreateWindowsShortcut(Path.Combine(startMenu, shortcutName), executable, installDirectory, iconLocation, arguments);
