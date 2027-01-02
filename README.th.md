@@ -179,7 +179,7 @@ MISG ไม่ได้รวมไฟล์เซิร์ฟเวอร์ Mi
 
 เซิร์ฟเวอร์สามารถเปิดให้เครื่องอื่นในเครือข่ายเดียวกันเชื่อมต่อได้ การตั้งค่า Port Forwarding ของเราเตอร์ไม่ได้ทำโดยอัตโนมัติ ส่วนการแนะนำ Playit เป็นบริการจากบุคคลที่สาม ผู้ใช้ยังต้องลงชื่อเข้าใช้และตั้งค่า Tunnel ของตนเอง Windows Firewall อาจถามสิทธิ์เมื่อเริ่มเซิร์ฟเวอร์
 
-**โหมด Web Only:** คอมพิวเตอร์ Windows ที่เสียบ USB และรันเซิร์ฟเวอร์จะเป็น Web Host ส่วนโทรศัพท์ แท็บเล็ต หรือคอมพิวเตอร์เครื่องอื่นใน LAN ที่เชื่อถือได้สามารถเปิด URL ภายในผ่าน Browser และเข้าสู่ระบบด้วย PIN ที่แสดงบนเครื่อง Host ระบบเลือกพอร์ตว่างอัตโนมัติและแสดง URL จริงหลังเปิด Listener สำเร็จ เมื่อเริ่มใหม่อาจได้พอร์ตใหม่ Dashboard รุ่นแรกสามารถแสดงรายการเซิร์ฟเวอร์ สั่งเริ่ม/หยุด และส่งคำสั่ง Console ได้ ปัจจุบันใช้ HTTP จึงออกแบบมาสำหรับ LAN ที่เชื่อถือได้เท่านั้น ห้ามเปิดเผยต่อ Internet การติดตั้งและทดสอบการใช้งานจริงบน Windows และหลายอุปกรณ์ยังรอดำเนินการ
+**โหมด Web Only:** คอมพิวเตอร์ Windows ที่เสียบ USB และรันเซิร์ฟเวอร์จะเปิดโปรเซส `MISG.WebHost.exe` แยกจาก Desktop Host โดยไม่เปิดหน้าต่างแอปหลัก หน้าต่าง WebHost ขนาดเล็กจะแสดง URL ภายใน, Port และ PIN พร้อมปุ่มคัดลอก หากเปิดซ้ำจะเรียกหน้าต่างแรกขึ้นมาแทนการเปิด Listener ซ้ำ แต่ละ Session จะสร้าง PIN ใหม่และเลือก Port ที่ไม่ซ้ำกับ Session ก่อนหน้า อุปกรณ์อื่นใน LAN ที่เชื่อถือได้สามารถใช้ Browser เพื่อดูรายการเซิร์ฟเวอร์ สั่ง Start/Stop และส่งคำสั่ง Console ได้ ระบบใช้ HTTP จึงควรใช้เฉพาะ LAN ที่เชื่อถือได้ ห้ามเปิดเผยต่อ Internet โค้ดใหม่ยังรอการตรวจสอบ Build และการทดสอบจริงบน Windows/LAN
 
 </details>
 
@@ -190,6 +190,7 @@ MISG ไม่ได้รวมไฟล์เซิร์ฟเวอร์ Mi
 
 ```powershell
 dotnet publish Windows/MISG.Host/MISG.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+dotnet publish Windows/MISG.WebHost/MISG.WebHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 dotnet publish Windows/MISG.Agent/MISG.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o setup-publish
 ```
@@ -199,9 +200,9 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>แผนพัฒนาต่อ</summary>
 
-**ความคืบหน้าด้านการพัฒนาเวอร์ชัน 1: 100% (มีโค้ดแล้ว 31 จาก 31 รายการในขอบเขตเวอร์ชัน 1)**
+**แผนการพัฒนาและตรวจสอบ**
 
-เปอร์เซ็นต์นี้นับเฉพาะรายการที่มีการพัฒนาโค้ดแล้ว ไม่ใช่อัตราการทดสอบผ่านหรือคะแนนความพร้อมสำหรับเผยแพร่ รายการที่ทำเครื่องหมายว่าเสร็จแล้วยังต้องทดสอบการทำงานจริงบน Windows
+รายการด้านล่างแสดงสถานะการ Implement และการทดสอบ โดยเปอร์เซ็นต์ความคืบหน้าโครงการจะแสดงเพียงค่าเดียวที่ด้านบนของ README
 
 - [x] โครงสร้างแอป Windows Host, Automation Agent และ Setup
 - [x] โครงสร้างจัดเก็บข้อมูลแบบ Portable ในโฟลเดอร์ที่ผู้ใช้เลือก และระบบโปรไฟล์เซิร์ฟเวอร์
@@ -234,6 +235,10 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 - [x] เอกสารภาษาอังกฤษและภาษาไทยแยกกัน พร้อมหัวข้อพับ/ขยายได้
 - [x] ดาวน์โหลดต่อจากจุดที่หยุดไว้ สำหรับแหล่งดาวน์โหลดที่รองรับ HTTP Range
 - [x] Bedrock MCPEDL Add-on/Resource Pack Browser เลือกดาวน์โหลดหลายไฟล์ ติดตั้งแพ็กอย่างปลอดภัย และเปิดใช้งานใน World
+- [x] WebHost แยกจาก Desktop App พร้อมหน้าต่างควบคุมขนาดเล็ก Single Instance, PIN ต่อ Session และ Port ใหม่
+- [x] Web Dashboard API สำหรับดูเซิร์ฟเวอร์ Start/Stop และส่งคำสั่ง Console
+- [x] ตัวติดตั้ง Web Only แยกแพ็กเกจและเลือกติดตั้งผ่าน Setup
+- [ ] ทดสอบติดตั้ง Web Only, Single Instance, การเปลี่ยน PIN/Port และ Browser จากอุปกรณ์อื่นใน LAN
 - [ ] ตรวจสอบ Bedrock และไฟล์เซิร์ฟเวอร์จากผู้พัฒนาภายนอกด้วย Checksum/Signature ที่เชื่อถือได้เมื่อมีให้
 - [ ] ทดสอบ Windows จริงให้ครบทั้งติดตั้ง สร้างเซิร์ฟเวอร์ เปิดใช้งาน เปลี่ยนซอฟต์แวร์ Backup, Playit และระบบอัตโนมัติ
 - [ ] ทดสอบการพกพา USB ระหว่างคอมพิวเตอร์หลายเครื่อง การเปลี่ยนอักษรไดรฟ์ การถอด/เสียบใหม่ และการถอนการติดตั้ง
