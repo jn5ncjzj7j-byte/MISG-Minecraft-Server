@@ -64,7 +64,7 @@ jobs:
       - name: Set release version
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF -like 'refs/tags/*') { $env:GITHUB_REF_NAME.TrimStart('v', 'V') } else { '0.4.10-dev' }
+          $version = if ($env:GITHUB_REF -like 'refs/tags/*') { $env:GITHUB_REF_NAME.TrimStart('v', 'V') } else { '0.4.10-dev2' }
           "MISG_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -133,6 +133,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-dev') }}
           files: |
             setup-publish/MISG.Setup.exe
             MISG-Minecraft-USB-Windows-x64.zip
