@@ -33,7 +33,7 @@ Server features currently present in the source:
 
 These are source-code implementation claims, not a claim that every feature has passed Windows runtime testing. Bedrock downloads currently calculate and record a SHA-256 value; they do not verify it against a separately published trusted checksum. The source now supports resumable HTTPS downloads for Java and Bedrock server packages when the publisher supports HTTP Range requests. These download paths still require hands-on Windows verification. Geyser/Floodgate crossplay setup currently supports Paper and Fabric.
 
-**Build status:** GitHub Actions run #187 completed successfully for the Windows Host, Agent, Setup, publish verification, package creation, and artifact upload. Later commits are being checked by their own CI runs. This confirms that the CI build/publish steps passed; it does not prove the app works on a real PC or USB drive.
+**Build status:** GitHub Actions run #330 completed successfully for commit `579641eb0356e0eda5de491a415de13954fab51d`. The Windows Host, Agent, Setup, publish verification, package creation, and artifact upload all passed. This confirms the CI build/publish steps passed; it does not prove the app works on a real PC or USB drive.
 
 **Runtime verification:** Windows installation, server creation/startup, software installers, Bedrock download, backup restore, Playit, automatic restart, USB removal/reconnection, and uninstall still need hands-on Windows testing. No Windows runtime test is claimed as completed.
 
@@ -153,9 +153,9 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>Roadmap</summary>
 
-**Implementation roadmap: 88% (29 of 33 milestones have source-code implementations).**
+**Version 1 implementation roadmap: 100% (29 of 29 scoped implementation milestones have source-code implementations).**
 
-The percentage tracks implementation milestones only. It is not a test-pass rate or a release-readiness score. Items marked complete still require Windows runtime verification.
+This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. Secure remote management is deferred to a later version.
 
 - [x] Windows Host, automation Agent, and Setup application structure
 - [x] Portable USB data layout and server profile management
@@ -186,10 +186,12 @@ The percentage tracks implementation milestones only. It is not a test-pass rate
 - [x] Windows CI build, publish, artifact packaging, and tag-triggered release workflow
 - [x] Separate English and Thai documentation with collapsible sections
 - [x] Resume interrupted server/package downloads where the source supports HTTP range requests
-- [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
+**Release verification and later-version work (not counted as v1 implementation milestones):**
+
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
 - [ ] Complete USB portability tests across different PCs, drive letters, reconnects, and uninstall scenarios
-- [ ] Add secure remote management for trusted devices
+- [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
+- [ ] Add secure remote management for trusted devices in a later version
 
 </details>
 
