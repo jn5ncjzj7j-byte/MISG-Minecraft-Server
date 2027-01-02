@@ -32,14 +32,15 @@ public sealed class WorldManagerForm : Form
         _worlds.ForeColor = Color.White;
         _worlds.BorderStyle = BorderStyle.None;
         Controls.Add(_worlds);
-        AddButton("Set active", 18, 342, 112, SetActive);
-        AddButton("Download", 140, 342, 112, OpenWorldDownloader);
-        AddButton("Import ZIP", 262, 342, 112, ImportZip);
-        AddButton("Export ZIP", 384, 342, 112, ExportZip);
-        var refresh = new Button { Text = "Refresh", Location = new Point(506, 342), Size = new Size(112, 36) };
+        var isBedrock = profile.Edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase);
+        AddButton("Use on next start", 18, 342, 142, SetActive);
+        AddButton("Download", 170, 342, 112, OpenWorldDownloader);
+        AddButton(isBedrock ? "Import MCWORLD / Template" : "Import ZIP", 292, 342, isBedrock ? 180 : 112, ImportWorld);
+        AddButton(isBedrock ? "Export MCWORLD" : "Export ZIP", isBedrock ? 482 : 414, 342, isBedrock ? 132 : 112, ExportWorld);
+        var refresh = new Button { Text = "Refresh", Location = new Point(isBedrock ? 624 : 536, 342), Size = new Size(112, 36) };
         refresh.Click += (_, _) => RefreshWorlds();
         Controls.Add(refresh);
-        var close = new Button { Text = "Close", Location = new Point(628, 342), Size = new Size(112, 36), DialogResult = DialogResult.Cancel };
+        var close = new Button { Text = "Close", Location = new Point(628, 386), Size = new Size(112, 36), DialogResult = DialogResult.Cancel };
         Controls.Add(close);
         _status.SetBounds(18, 395, 720, 28);
         _status.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
@@ -119,9 +120,16 @@ public sealed class WorldManagerForm : Form
         }
     }
 
-    private void ImportZip()
+    private void ImportWorld()
     {
-        using var picker = new OpenFileDialog { Filter = "World ZIP (*.zip)|*.zip", CheckFileExists = true };
+        var isBedrock = _profile.Edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase);
+        using var picker = new OpenFileDialog
+        {
+            Filter = isBedrock
+                ? "Bedrock worlds and templates (*.mcworld;*.mctemplate;*.zip)|*.mcworld;*.mctemplate;*.zip|Bedrock world (*.mcworld)|*.mcworld|Bedrock template (*.mctemplate)|*.mctemplate|ZIP archive (*.zip)|*.zip"
+                : "Java world ZIP (*.zip)|*.zip",
+            CheckFileExists = true
+        };
         if (picker.ShowDialog(this) != DialogResult.OK)
             return;
         var temporary = Path.Combine(Path.GetTempPath(), "misg-world-import-" + Guid.NewGuid().ToString("N"));
@@ -141,8 +149,12 @@ public sealed class WorldManagerForm : Form
                 }
                 archive.ExtractToDirectory(temporary);
             }
-            var levelFile = Directory.EnumerateFiles(temporary, "level.dat", SearchOption.AllDirectories).FirstOrDefault()
-                ?? throw new InvalidDataException("The ZIP does not contain a Minecraft world with level.dat.");
+            var levelFile = Directory.EnumerateFiles(temporary, "level.dat", SearchOption.AllDirectories)
+                .OrderBy(path => path.Length)
+                .FirstOrDefault()
+                ?? throw new InvalidDataException(isBedrock
+                    ? "The selected file does not contain a Bedrock world with level.dat. Resource-only templates cannot be started as worlds."
+                    : "The ZIP does not contain a Minecraft world with level.dat.");
             var worldDirectory = Path.GetDirectoryName(levelFile)!;
             Directory.CreateDirectory(_worldRoot);
             var name = string.Equals(Path.GetFullPath(worldDirectory), Path.GetFullPath(temporary), StringComparison.OrdinalIgnoreCase)
@@ -154,7 +166,7 @@ public sealed class WorldManagerForm : Form
             if (Directory.Exists(destination))
                 destination = Path.Combine(_worldRoot, name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
             Directory.Move(worldDirectory, destination);
-            _status.Text = "Imported world: " + Path.GetFileName(destination) + ". Select it and choose Set active if required.";
+            _status.Text = "Imported world: " + Path.GetFileName(destination) + ". Select it and choose Use on next start.";
             RefreshWorlds();
         }
         catch (Exception ex)
@@ -168,11 +180,16 @@ public sealed class WorldManagerForm : Form
         }
     }
 
-    private void ExportZip()
+    private void ExportWorld()
     {
         if (_worlds.SelectedItem is not DirectoryInfo world)
             return;
-        using var picker = new SaveFileDialog { FileName = world.Name + ".zip", Filter = "World ZIP (*.zip)|*.zip" };
+        var isBedrock = _profile.Edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase);
+        using var picker = new SaveFileDialog
+        {
+            FileName = world.Name + (isBedrock ? ".mcworld" : ".zip"),
+            Filter = isBedrock ? "Minecraft Bedrock World (*.mcworld)|*.mcworld" : "Java World ZIP (*.zip)|*.zip"
+        };
         if (picker.ShowDialog(this) != DialogResult.OK)
             return;
         try
