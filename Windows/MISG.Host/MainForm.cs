@@ -422,6 +422,7 @@ public sealed class MainForm : Form
         _trayIcon.Icon = Icon ?? SystemIcons.Application;
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => ShowFromTray();
+        _trayIcon.Visible = true;
     }
 
     private void HideToTray()
