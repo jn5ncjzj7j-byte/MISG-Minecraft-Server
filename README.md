@@ -2,7 +2,7 @@
 
 ## Overall project progress
 
-**Overall project progress: 76% (38 of 50 milestones complete).**
+**Overall project progress: 78% (39 of 50 milestones complete).**
 
 This single percentage covers the existing Windows application, the separate Web Only host, installer/package work, automated build validation, and real Windows verification. Individual checklist items do not use percentages. CI success does not count as real-device verification.
 
@@ -24,7 +24,7 @@ This single percentage covers the existing Windows application, the separate Web
 <details>
 <summary>Remaining verification and release work</summary>
 
-- [ ] Confirm the new WebHost and Setup projects publish successfully in GitHub Actions.
+- [x] Confirm the new WebHost and Setup projects publish successfully in GitHub Actions.
 - [ ] Verify Web Only package contents and SHA-256 validation.
 - [ ] Test repeated launch and activation of the first WebHost window on Windows.
 - [ ] Test that closing all WebHost instances allows a new PIN and port on the next launch.
@@ -75,7 +75,7 @@ Server features currently present in the source:
 
 These are source-code implementation claims, not a claim that every feature has passed Windows runtime testing. Bedrock downloads currently calculate and record a SHA-256 value; they do not verify it against a separately published trusted checksum. The source now supports resumable HTTPS downloads for Java and Bedrock server packages when the publisher supports HTTP Range requests. These download paths still require hands-on Windows verification. Geyser/Floodgate crossplay setup currently supports Paper and Fabric.
 
-**Current build status:** The separate WebHost project and Web Only package are included in the development changes. The new GitHub Actions build is awaiting verification. Earlier successful runs apply to older commits and do not verify this WebHost implementation.
+**Build status:** GitHub Actions run #410 passed for the current WebHost changes. Host, WebHost, Agent, and Setup publishing, output verification, full and Web Only package creation, SHA-256 generation, and artifact upload all passed. This confirms CI build/package success only; real Windows runtime behavior remains unverified.
 
 **Runtime verification:** Windows installation, server creation/startup, software installers, Bedrock download, backup restore, Playit, automatic restart, USB removal/reconnection, and uninstall still need hands-on Windows testing. No Windows runtime test is claimed as completed.
 
@@ -136,7 +136,7 @@ Use a USB 3.0 or faster drive. A portable SSD is preferable for large worlds and
 4. The setup downloads and verifies the application package automatically. It uses a temporary folder on the PC and removes it after installation.
 5. Open MISG from the USB or use the shortcut you selected.
 
-A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable folder or USB drive.
+Setup offers two installation types: Desktop App downloads the full package, while Web Only downloads `MISG-WebOnly-Windows-x64.zip`, which contains only the standalone `MISG.WebHost.exe`. The WebHost uses the selected MISG folder and its existing server data. A versioned GitHub Release must be published for the bootstrap installer to find the latest package. The installer requires an internet connection for the initial download. It does not need administrator access for a normal user-writable folder or USB drive.
 
 </details>
 
