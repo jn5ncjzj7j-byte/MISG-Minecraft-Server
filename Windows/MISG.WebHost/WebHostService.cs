@@ -1,0 +1,109 @@
+using MISG.Host;
+
+namespace MISG.WebHost;
+
+internal sealed class WebHostService
+{
+    private readonly ProfileStore _store;
+    private readonly Dictionary<string, ServerRunner> _runners = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public event Action? ShutdownRequested;
+
+    public WebHostService()
+    {
+        PortablePaths.Initialize();
+        if (!PortablePaths.HasSavedDestination)
+            throw new InvalidOperationException("MISG portable storage was not found. Install Web Only into the MISG folder on the selected drive.");
+        _store = new ProfileStore(PortablePaths.Root);
+    }
+
+    public IReadOnlyList<WebServerState> GetWebServerState()
+    {
+        return _store.Load().Select(profile =>
+        {
+            var runner = GetRunner(profile);
+            return new WebServerState(profile.Id, profile.Name, profile.Edition, profile.MinecraftVersion, runner.IsRunning, runner.IsRunning ? runner.GetMetricsSummary() : "Offline");
+        }).ToList();
+    }
+
+    public async Task StartWebServerAsync(string id)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var profile = FindProfile(id);
+            var directory = _store.GetDirectory(profile);
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+                throw new DirectoryNotFoundException("The server profile folder could not be found.");
+            var runner = GetRunner(profile);
+            if (runner.IsRunning)
+                return;
+            string? javaExecutable = null;
+            if (profile.Edition.Equals("Java", StringComparison.OrdinalIgnoreCase))
+            {
+                var requiredMajor = JavaRuntimeManager.GetRequiredMajor(profile.MinecraftVersion);
+                if (profile.JavaMajorVersion != requiredMajor)
+                {
+                    profile.JavaMajorVersion = requiredMajor;
+                    _store.Save(profile);
+                }
+                javaExecutable = await JavaRuntimeManager.EnsureRuntimeAsync(profile.JavaMajorVersion);
+            }
+            PortAvailabilityChecker.EnsureAvailable(profile, directory);
+            runner.Start(profile, directory, profile.Edition != "Java" || profile.EulaAccepted, javaExecutable);
+            if (!runner.IsRunning)
+                throw new InvalidOperationException("The Minecraft server process did not start.");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task StopWebServerAsync(string id)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var profile = FindProfile(id);
+            var runner = GetRunner(profile);
+            if (runner.IsRunning)
+                await Task.Run(runner.Stop);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public Task SendWebServerCommandAsync(string id, string command)
+    {
+        var profile = FindProfile(id);
+        var runner = GetRunner(profile);
+        if (!runner.IsRunning)
+            throw new InvalidOperationException("The selected server is not running.");
+        runner.SendCommand(command);
+        return Task.CompletedTask;
+    }
+
+    public void ShutdownWebOnly() => ShutdownRequested?.Invoke();
+
+    private ServerProfile FindProfile(string id)
+    {
+        return _store.Load().FirstOrDefault(profile => profile.Id == id)
+            ?? throw new InvalidOperationException("Server profile not found.");
+    }
+
+    private ServerRunner GetRunner(ServerProfile profile)
+    {
+        if (_runners.TryGetValue(profile.Id, out var runner))
+            return runner;
+        runner = new ServerRunner();
+        runner.Output += line => PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);
+        _runners[profile.Id] = runner;
+        return runner;
+    }
+}
+
+internal sealed record WebServerState(string Id, string Name, string Edition, string Version, bool Running, string Metrics);
