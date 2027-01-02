@@ -17,6 +17,9 @@ internal sealed class WebHostForm : Form
     private readonly Label _pin = new();
     private readonly Label _status = new();
     private readonly Button _open = new();
+    private readonly NotifyIcon _trayIcon = new();
+    private readonly ContextMenuStrip _trayMenu = new();
+    private bool _allowExit;
     private readonly Color _background = Color.FromArgb(14, 17, 24);
     private readonly Color _panel = Color.FromArgb(23, 28, 39);
 
@@ -24,7 +27,7 @@ internal sealed class WebHostForm : Form
     {
         _activation = activation;
         _service = new WebHostService();
-        _service.ShutdownRequested += () => BeginInvoke(new Action(Close));
+        _service.ShutdownRequested += () => BeginInvoke(new Action(ExitApplication));
         Text = "MISG Web Host";
         ClientSize = new Size(520, 330);
         MinimumSize = new Size(520, 330);
@@ -36,6 +39,7 @@ internal sealed class WebHostForm : Form
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "logo.ico");
         if (File.Exists(icon))
             Icon = new Icon(icon);
+        InitializeTray(icon);
 
         Controls.Add(new Label { Text = "MISG Web Host", Font = new Font("Segoe UI", 22, FontStyle.Bold), AutoSize = true, Location = new Point(24, 20) });
         Controls.Add(new Label { Text = "Open this address on a device connected to the same trusted LAN.", ForeColor = Color.Silver, AutoSize = false, Size = new Size(465, 42), Location = new Point(26, 66) });
@@ -75,16 +79,68 @@ internal sealed class WebHostForm : Form
             catch (Exception ex)
             {
                 MessageBox.Show(this, ex.Message, "MISG Web Host could not start", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                Close();
+                ExitApplication();
+            }
+        };
+        FormClosing += (_, e) =>
+        {
+            if (!_allowExit && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                HideToTray();
             }
         };
         FormClosed += async (_, _) =>
         {
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+            _trayMenu.Dispose();
             _activationCancellation.Cancel();
             if (_dashboard is not null)
                 await _dashboard.DisposeAsync();
             _activationCancellation.Dispose();
         };
+    }
+
+    private void InitializeTray(string iconPath)
+    {
+        _trayMenu.Items.Add("Open Dashboard", null, (_, _) => OpenDashboard());
+        _trayMenu.Items.Add("Show MISG Web Host", null, (_, _) => ShowWindow());
+        _trayMenu.Items.Add(new ToolStripSeparator());
+        _trayMenu.Items.Add("Exit MISG Web Host", null, (_, _) => ExitApplication());
+        _trayIcon.Icon = File.Exists(iconPath) ? new Icon(iconPath) : SystemIcons.Application;
+        _trayIcon.Text = "MISG Web Host · Running";
+        _trayIcon.ContextMenuStrip = _trayMenu;
+        _trayIcon.Visible = true;
+        _trayIcon.DoubleClick += (_, _) => ShowWindow();
+    }
+
+    private void HideToTray()
+    {
+        Hide();
+        ShowInTaskbar = false;
+        _trayIcon.BalloonTipTitle = "MISG Web Host is still running";
+        _trayIcon.BalloonTipText = "The dashboard remains available on your local network.";
+        _trayIcon.ShowBalloonTip(1800);
+    }
+
+    private void ShowWindow()
+    {
+        ShowInTaskbar = true;
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = FormWindowState.Normal;
+        Show();
+        Activate();
+        BringToFront();
+    }
+
+    private void ExitApplication()
+    {
+        if (_allowExit)
+            return;
+        _allowExit = true;
+        _trayIcon.Visible = false;
+        Close();
     }
 
     private void AddValueRow(string caption, Label value, int top, Action copy)
@@ -124,11 +180,7 @@ internal sealed class WebHostForm : Form
                 if (_activation.WaitOne(250))
                     BeginInvoke(new Action(() =>
                     {
-                        if (WindowState == FormWindowState.Minimized)
-                            WindowState = FormWindowState.Normal;
-                        Show();
-                        Activate();
-                        BringToFront();
+                        ShowWindow();
                     }));
             }
             catch (ObjectDisposedException)
