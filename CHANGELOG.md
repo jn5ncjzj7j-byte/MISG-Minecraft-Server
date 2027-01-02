@@ -2,6 +2,22 @@
 
 All notable changes to MISG are documented here.
 
+## [0.4.10-dev] - 2027-01-02
+
+### Added
+- Add stable-first server build selection for Paper, Fabric, and Forge, with a clear confirmation prompt before using an unstable build.
+- Add Bedrock add-on result de-duplication and a Bedrock-specific add-on browser identity and styling.
+- Detect an existing Playit installation and reuse it when available.
+
+### Fixed
+- Move dashboard memory usage away from the server title and version.
+- Show download progress only after an installation is started, place progress below Modrinth actions, and avoid duplicate transfer-size text.
+- Fix Bedrock add-on search parsing across supported MCPEDL article layouts and normalize result titles.
+
+### Verification
+- Windows CI build is pending for this development version.
+- In-app MCPEDL results, Playit discovery/tunnel address, and unstable-build confirmation still require Windows runtime verification.
+
 ## [Unreleased]
 
 ### Added
