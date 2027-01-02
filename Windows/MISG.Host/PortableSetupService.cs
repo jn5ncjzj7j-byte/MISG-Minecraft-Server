@@ -4,7 +4,7 @@ namespace MISG.Host;
 
 public static class PortableSetupService
 {
-    public static string InstallTo(string destination, bool createShortcuts)
+    public static string InstallTo(string destination, bool createShortcuts, bool webOnly = false)
     {
         if (string.IsNullOrWhiteSpace(destination))
             throw new ArgumentException("Choose a destination folder.", nameof(destination));
@@ -65,7 +65,7 @@ public static class PortableSetupService
         File.WriteAllText(Path.Combine(target, "MISG-PORTABLE.ID"), "MISG Minecraft Server Portable");
         File.WriteAllText(Path.Combine(target, "misg.settings"), target);
         if (createShortcuts)
-            CreateLaunchers(target);
+            CreateLaunchers(target, webOnly);
     }
 
     private static void CopyDirectory(string source, string destination)
