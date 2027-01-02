@@ -525,6 +525,28 @@ public sealed class SetupWizardForm : Form
                     item.Edition == "Java" &&
                     item.MinecraftVersion.Equals(version, StringComparison.OrdinalIgnoreCase) &&
                     item.ServerSoftware.Equals(software, StringComparison.OrdinalIgnoreCase));
+                ServerBuildSelection? selectedBuild = null;
+                if (localProfile is null)
+                {
+                    if (software.Equals("Paper", StringComparison.OrdinalIgnoreCase) ||
+                        software.Equals("Fabric", StringComparison.OrdinalIgnoreCase))
+                        selectedBuild = await MinecraftServerDownloader.GetBuildSelectionAsync(version, software);
+                    else if (software.Equals("Forge", StringComparison.OrdinalIgnoreCase) ||
+                             software.Equals("NeoForge", StringComparison.OrdinalIgnoreCase))
+                        selectedBuild = await JavaServerSoftwareInstaller.GetBuildSelectionAsync(software, version);
+                }
+
+                if (selectedBuild is { IsStable: false })
+                {
+                    var warning = $"No stable {software} build is available for Minecraft {version}.\\n\\nMISG found {selectedBuild.Channel} build {selectedBuild.BuildVersion}. This build may be unfinished or less reliable. Do you want to continue with it?";
+                    var choiceResult = MessageBox.Show(this, warning, "Unstable server build", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                    if (choiceResult != DialogResult.Yes)
+                    {
+                        SetStatus("Installation cancelled because no stable build was available.");
+                        return;
+                    }
+                }
+
                 var javaMajor = localProfile is not null
                     ? localProfile.JavaMajorVersion
                     : await MinecraftServerDownloader.GetRequiredJavaMajorAsync(version);
@@ -551,7 +573,7 @@ public sealed class SetupWizardForm : Form
                     try
                     {
                         var javaExecutable = await JavaRuntimeManager.EnsureRuntimeAsync(javaMajor, SetStatus);
-                        var result = await JavaServerSoftwareInstaller.InstallAsync(software, version, javaExecutable, stagingDirectory, SetStatus);
+                        var result = await JavaServerSoftwareInstaller.InstallAsync(software, version, javaExecutable, stagingDirectory, SetStatus, selectedBuild: selectedBuild);
                         if (!string.IsNullOrWhiteSpace(result.ArgumentsFileRelativePath))
                             _store.CreateFromDirectory(profile, stagingDirectory, result.ArgumentsFileRelativePath);
                         else if (!string.IsNullOrWhiteSpace(result.JarPath) && File.Exists(result.JarPath))
@@ -581,7 +603,7 @@ public sealed class SetupWizardForm : Form
                     else
                     {
                         SetProgress(15);
-                        await MinecraftServerDownloader.DownloadAsync(version, software, downloadedFile, SetStatus, percentProgress: value => SetProgress(15 + value * 45 / 100));
+                        await MinecraftServerDownloader.DownloadAsync(version, software, downloadedFile, SetStatus, percentProgress: value => SetProgress(15 + value * 45 / 100), selectedBuild: selectedBuild);
                     }
                     SetProgress(60);
                     SetStatus("Copying server files to your selected USB location...");
