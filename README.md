@@ -2,7 +2,7 @@
 
 ## Development & Fix Progress
 
-**Current development build:** `v0.4.10-dev` · [Combined pull request #20](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/20)
+**Current development build:** `v0.4.10-dev` · [Combined pull request #21](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/21)
 
 | Issue group | Reported problem / change | Implementation | Windows verification | Status |
 |---|---|---:|---:|---|
@@ -12,7 +12,7 @@
 | New issue | Bedrock add-on search showed duplicate entries and looked too much like the Java mod browser | 100% | Pending | De-duplication and Bedrock-specific UI included in PR #20 |
 | New issue | Use a compatible unstable server build only when no stable build exists, with a warning and confirmation first | 100% | Pending | Stable-first fallback and confirmation included in PR #20 |
 | CI | Windows Host, Agent, Setup, and package build | 100% | Passed | GitHub Actions run #367 |
-| Release | Publish `v0.4.10-dev` | 0% | Not applicable | Release not published |
+| Bootstrap Setup update flow | Download latest published package, verify SHA-256, and install/repair the selected MISG folder | 100% | Pending | Source implemented; published-release and Windows update flow still need verification |\n| System tray icon | Show the MISG logo while the Host is running and allow opening or exiting from the tray menu | 100% | Pending | Tray icon is now made visible during normal app launch |\n| Web Only installer mode | Offer a browser-only management installation without the full desktop dashboard | 0% | Not tested | Planned; not implemented yet |\n| LAN Web Host | Serve the management UI to other devices on the same LAN with PIN protection and an automatically selected free port | 0% | Not tested | Planned; not implemented yet |\n| Release | Publish `v0.4.10-dev` | 0% | Not applicable | Release not published |
 
 **How progress is counted:** Implementation is the percentage of the requested code change completed, not a runtime test score. Windows verification remains **Pending** until the behavior is tested on a real Windows PC. CI passing confirms the automated build/package workflow only; it does not prove runtime behavior.
 
@@ -178,7 +178,7 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 
 **Version 1 implementation roadmap: 100% (31 of 31 scoped implementation milestones have source-code implementations).**
 
-This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. The LAN Web Only mode is planned separately from the completed v1 implementation scope and is not included in the 31/31 v1 percentage.
+This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. The LAN Web Only mode, browser-only installer selection, LAN authentication, and dynamic-port web host are planned separately from the completed v1 implementation scope and are not included in the 31/31 v1 percentage. The progress table tracks these separately at 0% until code is implemented.
 
 - [x] Windows Host, automation Agent, and Setup application structure
 - [x] Portable USB data layout and server profile management
