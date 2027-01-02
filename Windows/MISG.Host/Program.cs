@@ -6,8 +6,9 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        var backgroundLaunch = args.Any(arg => arg.Equals("--background", StringComparison.OrdinalIgnoreCase));
+        var webOnly = args.Any(arg => arg.Equals("--web-only", StringComparison.OrdinalIgnoreCase));
+        var backgroundLaunch = webOnly || args.Any(arg => arg.Equals("--background", StringComparison.OrdinalIgnoreCase));
         UpdateChecker.Start();
-        Application.Run(new MainForm(backgroundLaunch));
+        Application.Run(new MainForm(backgroundLaunch, webOnly));
     }
 }
