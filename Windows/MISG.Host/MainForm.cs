@@ -157,7 +157,7 @@ public sealed class MainForm : Form
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 24, 28, 20), RowCount = 5, ColumnCount = 1, BackColor = _background };
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));
-        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 96));
         main.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         root.Controls.Add(main, 1, 0);
@@ -169,13 +169,29 @@ public sealed class MainForm : Form
         _status.ForeColor = Color.FromArgb(155, 165, 185);
         _status.AutoSize = true;
         _deviceUsage.ForeColor = Color.FromArgb(155, 165, 185);
-        _deviceUsage.AutoSize = true;
-        _deviceUsage.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        _deviceUsage.Location = new Point(0, 54);
-        header.Controls.Add(_deviceUsage);
-        _status.Location = new Point(430, 64);
-        _status.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        header.Controls.Add(_status);
+        _deviceUsage.AutoSize = false;
+        _deviceUsage.Dock = DockStyle.Fill;
+        _deviceUsage.TextAlign = ContentAlignment.MiddleLeft;
+        _deviceUsage.AutoEllipsis = true;
+        _status.AutoSize = true;
+        _status.TextAlign = ContentAlignment.MiddleRight;
+        var statusRow = new TableLayoutPanel
+        {
+            Location = new Point(0, 54),
+            Size = new Size(100, 30),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            BackColor = Color.Transparent
+        };
+        statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        statusRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        statusRow.Controls.Add(_deviceUsage, 0, 0);
+        statusRow.Controls.Add(_status, 1, 0);
+        header.Controls.Add(statusRow);
 
         var summary = new Panel { Dock = DockStyle.Fill, BackColor = _panel, Padding = new Padding(18) };
         main.Controls.Add(summary, 0, 1);
@@ -225,12 +241,8 @@ public sealed class MainForm : Form
         _localIp.Margin = new Padding(0, 0, 5, 0);
         _localIp.TextAlign = ContentAlignment.MiddleLeft;
         localIpContent.Controls.Add(_localIp);
-        var copyLocalIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
-        copyLocalIp.Size = new Size(27, 24);
-        copyLocalIp.Font = new Font("Segoe UI Symbol", 9, FontStyle.Bold);
-        copyLocalIp.TextAlign = ContentAlignment.MiddleCenter;
-        copyLocalIp.Padding = Padding.Empty;
-        copyLocalIp.Margin = Padding.Empty;
+        var copyLocalIp = MakeButton("", Color.FromArgb(55, 62, 78), Color.White);
+        ConfigureCopyButton(copyLocalIp);
         copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
         networkToolTip.SetToolTip(copyLocalIp, "Copy local IP address");
         localIpContent.Controls.Add(copyLocalIp);
@@ -249,12 +261,8 @@ public sealed class MainForm : Form
         _playitIp.Margin = new Padding(0, 0, 5, 0);
         _playitIp.TextAlign = ContentAlignment.MiddleLeft;
         playitIpContent.Controls.Add(_playitIp);
-        var copyPlayitIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
-        copyPlayitIp.Size = new Size(27, 24);
-        copyPlayitIp.Font = new Font("Segoe UI Symbol", 9, FontStyle.Bold);
-        copyPlayitIp.TextAlign = ContentAlignment.MiddleCenter;
-        copyPlayitIp.Padding = Padding.Empty;
-        copyPlayitIp.Margin = Padding.Empty;
+        var copyPlayitIp = MakeButton("", Color.FromArgb(55, 62, 78), Color.White);
+        ConfigureCopyButton(copyPlayitIp);
         copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
         networkToolTip.SetToolTip(copyPlayitIp, "Copy Playit address");
         playitIpContent.Controls.Add(copyPlayitIp);
@@ -266,10 +274,11 @@ public sealed class MainForm : Form
         _eula.Enabled = false;
         _eula.Visible = false;
 
-        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1, Padding = new Padding(0, 8, 0, 0), BackColor = Color.Transparent };
-        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        for (var column = 0; column < 7; column++)
-            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 7));
+        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 2, Padding = new Padding(0, 5, 0, 0), BackColor = Color.Transparent };
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        for (var column = 0; column < 4; column++)
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
         main.Controls.Add(actions, 0, 2);
         _start.Text = "▶  Start server";
         _start.Size = new Size(145, 42);
@@ -338,7 +347,7 @@ public sealed class MainForm : Form
         playitButton.Dock = DockStyle.Fill;
         playitButton.Margin = new Padding(3, 0, 3, 0);
         playitButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        actions.Controls.Add(playitButton, 4, 0);
+        actions.Controls.Add(playitButton, 0, 1);
 
         var usbSetupButton = MakeButton("Install / Copy MISG", Color.FromArgb(55, 62, 78), Color.White);
         usbSetupButton.Size = new Size(155, 42);
@@ -346,7 +355,7 @@ public sealed class MainForm : Form
         usbSetupButton.Dock = DockStyle.Fill;
         usbSetupButton.Margin = new Padding(3, 0, 3, 0);
         usbSetupButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        actions.Controls.Add(usbSetupButton, 5, 0);
+        actions.Controls.Add(usbSetupButton, 1, 1);
 
         var monitorButton = MakeButton("Multi-server console", Color.FromArgb(55, 62, 78), Color.White);
         monitorButton.Size = new Size(165, 42);
@@ -354,7 +363,7 @@ public sealed class MainForm : Form
         monitorButton.Dock = DockStyle.Fill;
         monitorButton.Margin = new Padding(3, 0, 3, 0);
         monitorButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        actions.Controls.Add(monitorButton, 6, 0);
+        actions.Controls.Add(monitorButton, 2, 1);
 
         var serverMenu = new ContextMenuStrip();
         serverMenu.Items.Add("Set as automatic server", null, (_, _) => SetAutomaticServer());
@@ -1302,6 +1311,23 @@ public sealed class MainForm : Form
         dialog.ShowDialog(this);
     }
 
+    private static void ConfigureCopyButton(Button button)
+    {
+        button.Size = new Size(27, 24);
+        button.Margin = Padding.Empty;
+        button.Padding = Padding.Empty;
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
+        button.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var pen = new Pen(Color.White, 1.5f);
+            var centerX = button.ClientSize.Width / 2f;
+            var centerY = button.ClientSize.Height / 2f;
+            e.Graphics.DrawRectangle(pen, centerX - 3.5f, centerY - 5.5f, 8, 9);
+            e.Graphics.DrawRectangle(pen, centerX - 6.5f, centerY - 2.5f, 8, 9);
+        };
+    }
     private void UpdateServerMetrics()
     {
         if (DateTime.UtcNow - _lastNetworkRefresh >= TimeSpan.FromSeconds(5))
