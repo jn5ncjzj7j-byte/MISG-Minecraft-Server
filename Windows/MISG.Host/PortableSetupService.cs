@@ -4,7 +4,7 @@ namespace MISG.Host;
 
 public static class PortableSetupService
 {
-    public static string InstallTo(string destination, bool createShortcuts)
+    public static string InstallTo(string destination, bool createShortcuts, bool webOnly = false)
     {
         if (string.IsNullOrWhiteSpace(destination))
             throw new ArgumentException("Choose a destination folder.", nameof(destination));
@@ -27,7 +27,7 @@ public static class PortableSetupService
         File.WriteAllText(Path.Combine(target, "MISG-PORTABLE.ID"), "MISG Minecraft Server Portable");
         File.WriteAllText(Path.Combine(target, "misg.settings"), target);
         if (createShortcuts)
-            CreateLaunchers(target);
+            CreateLaunchers(target, webOnly);
 
         var executable = Path.Combine(target, "MISG.Host.exe");
         if (!File.Exists(executable))
@@ -36,7 +36,7 @@ public static class PortableSetupService
         return executable;
     }
 
-    public static void CopyUsbToUsb(string source, string destination, bool createShortcuts)
+    public static void CopyUsbToUsb(string source, string destination, bool createShortcuts, bool webOnly = false)
     {
         source = Path.GetFullPath(source);
         destination = Path.GetFullPath(destination);
@@ -65,7 +65,7 @@ public static class PortableSetupService
         File.WriteAllText(Path.Combine(target, "MISG-PORTABLE.ID"), "MISG Minecraft Server Portable");
         File.WriteAllText(Path.Combine(target, "misg.settings"), target);
         if (createShortcuts)
-            CreateLaunchers(target);
+            CreateLaunchers(target, webOnly);
     }
 
     private static void CopyDirectory(string source, string destination)
@@ -89,7 +89,7 @@ public static class PortableSetupService
         }
     }
 
-    private static void CreateLaunchers(string installDirectory)
+    private static void CreateLaunchers(string installDirectory, bool webOnly = false)
     {
         var executable = Path.Combine(installDirectory, "MISG.Host.exe");
         var iconPath = Path.Combine(installDirectory, "Assets", "logo.ico");
@@ -102,23 +102,25 @@ public static class PortableSetupService
         Directory.CreateDirectory(desktop);
         Directory.CreateDirectory(startMenu);
 
-        TryCreateWindowsShortcut(Path.Combine(installDirectory, "MISG.lnk"), executable, installDirectory, iconLocation);
-        TryCreateWindowsShortcut(Path.Combine(desktop, "MISG.lnk"), executable, installDirectory, iconLocation);
-        TryCreateWindowsShortcut(Path.Combine(startMenu, "MISG.lnk"), executable, installDirectory, iconLocation);
+        var shortcutName = webOnly ? "MISG Web Dashboard.lnk" : "MISG.lnk";
+        var arguments = webOnly ? "--web-only" : "";
+        TryCreateWindowsShortcut(Path.Combine(installDirectory, shortcutName), executable, installDirectory, iconLocation, arguments);
+        TryCreateWindowsShortcut(Path.Combine(desktop, shortcutName), executable, installDirectory, iconLocation, arguments);
+        TryCreateWindowsShortcut(Path.Combine(startMenu, shortcutName), executable, installDirectory, iconLocation, arguments);
     }
 
-    private static void TryCreateWindowsShortcut(string shortcutPath, string executablePath, string workingDirectory, string iconPath)
+    private static void TryCreateWindowsShortcut(string shortcutPath, string executablePath, string workingDirectory, string iconPath, string arguments)
     {
         try
         {
-            CreateWindowsShortcut(shortcutPath, executablePath, workingDirectory, iconPath);
+            CreateWindowsShortcut(shortcutPath, executablePath, workingDirectory, iconPath, arguments);
         }
         catch
         {
         }
     }
 
-    private static void CreateWindowsShortcut(string shortcutPath, string executablePath, string workingDirectory, string iconPath)
+    private static void CreateWindowsShortcut(string shortcutPath, string executablePath, string workingDirectory, string iconPath, string arguments)
     {
         var shellType = Type.GetTypeFromProgID("WScript.Shell");
         if (shellType is null)
@@ -130,10 +132,10 @@ public static class PortableSetupService
         {
             dynamic shortcut = shell.GetType().InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath })!;
             shortcut.TargetPath = executablePath;
-            shortcut.Arguments = "";
+            shortcut.Arguments = arguments;
             shortcut.WorkingDirectory = workingDirectory;
             shortcut.IconLocation = iconPath;
-            shortcut.Description = "Launch MISG from its selected storage folder";
+            shortcut.Description = arguments.Length > 0 ? "Open the MISG Web Dashboard" : "Launch MISG from its selected storage folder";
             shortcut.Save();
         }
         finally
