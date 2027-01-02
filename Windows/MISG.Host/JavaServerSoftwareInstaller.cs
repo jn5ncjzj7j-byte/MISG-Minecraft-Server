@@ -11,32 +11,66 @@ public static class JavaServerSoftwareInstaller
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(20) };
 
-    public static async Task<ServerInstallResult> InstallAsync(string software, string minecraftVersion, string javaExecutable, string stagingDirectory, Action<string>? progress = null, CancellationToken cancellationToken = default)
+    public static async Task<ServerInstallResult> InstallAsync(string software, string minecraftVersion, string javaExecutable, string stagingDirectory, Action<string>? progress = null, CancellationToken cancellationToken = default, ServerBuildSelection? selectedBuild = null)
     {
         Directory.CreateDirectory(stagingDirectory);
         if (software.Equals("Forge", StringComparison.OrdinalIgnoreCase))
-            return await InstallForgeAsync(minecraftVersion, javaExecutable, stagingDirectory, progress, cancellationToken);
+            return await InstallForgeAsync(minecraftVersion, javaExecutable, stagingDirectory, progress, cancellationToken, selectedBuild);
         if (software.Equals("NeoForge", StringComparison.OrdinalIgnoreCase))
-            return await InstallNeoForgeAsync(minecraftVersion, javaExecutable, stagingDirectory, progress, cancellationToken);
+            return await InstallNeoForgeAsync(minecraftVersion, javaExecutable, stagingDirectory, progress, cancellationToken, selectedBuild);
         if (software.Equals("Spigot", StringComparison.OrdinalIgnoreCase))
             return await InstallSpigotAsync(minecraftVersion, javaExecutable, stagingDirectory, progress, cancellationToken);
         throw new NotSupportedException("This server software installer is not supported.");
     }
 
-    private static async Task<ServerInstallResult> InstallForgeAsync(string minecraftVersion, string javaExecutable, string stagingDirectory, Action<string>? progress, CancellationToken cancellationToken)
+    public static async Task<ServerBuildSelection?> GetBuildSelectionAsync(string software, string minecraftVersion, CancellationToken cancellationToken = default)
     {
-        progress?.Invoke("Finding the recommended Forge build for Minecraft " + minecraftVersion + "...");
-        using var response = await Client.GetAsync("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json", cancellationToken);
-        response.EnsureSuccessStatusCode();
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-        var promos = document.RootElement.GetProperty("promos");
-        var build = GetPromotion(promos, minecraftVersion + "-recommended") ?? GetPromotion(promos, minecraftVersion + "-latest");
-        if (string.IsNullOrWhiteSpace(build))
-            throw new InvalidOperationException("Forge does not publish a recommended or latest build for Minecraft " + minecraftVersion + ".");
-        var fullVersion = minecraftVersion + "-" + build;
-        var url = "https://maven.minecraftforge.net/net/minecraftforge/forge/" + fullVersion + "/forge-" + fullVersion + "-installer.jar";
+        if (software.Equals("Forge", StringComparison.OrdinalIgnoreCase))
+        {
+            using var response = await Client.GetAsync("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json", cancellationToken);
+            response.EnsureSuccessStatusCode();
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var promos = document.RootElement.GetProperty("promos");
+            var recommended = GetPromotion(promos, minecraftVersion + "-recommended");
+            var latest = GetPromotion(promos, minecraftVersion + "-latest");
+            var build = recommended ?? latest;
+            if (string.IsNullOrWhiteSpace(build))
+                throw new InvalidOperationException("Forge does not publish a compatible build for Minecraft " + minecraftVersion + ".");
+            var stable = !string.IsNullOrWhiteSpace(recommended);
+            var fullVersion = minecraftVersion + "-" + build;
+            var url = "https://maven.minecraftforge.net/net/minecraftforge/forge/" + fullVersion + "/forge-" + fullVersion + "-installer.jar";
+            return new ServerBuildSelection("Forge", minecraftVersion, build, stable ? "RECOMMENDED" : "LATEST", url, stable);
+        }
+
+        if (software.Equals("NeoForge", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = minecraftVersion.Split('.');
+            if (parts.Length < 3 || !parts[0].Equals("1", StringComparison.Ordinal))
+                throw new InvalidOperationException("NeoForge version mapping is not available for Minecraft " + minecraftVersion + ".");
+            var prefix = parts[1] + "." + parts[2] + ".";
+            using var response = await Client.GetAsync("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml", cancellationToken);
+            response.EnsureSuccessStatusCode();
+            var xml = XDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var version = xml.Descendants("version").Select(element => element.Value)
+                .Where(value => value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .LastOrDefault();
+            if (string.IsNullOrWhiteSpace(version))
+                throw new InvalidOperationException("NeoForge does not publish a build mapped to Minecraft " + minecraftVersion + ".");
+            var url = "https://maven.neoforged.net/releases/net/neoforged/neoforge/" + version + "/neoforge-" + version + "-installer.jar";
+            return new ServerBuildSelection("NeoForge", minecraftVersion, version, "RELEASE", url, true);
+        }
+
+        return null;
+    }
+
+    private static async Task<ServerInstallResult> InstallForgeAsync(string minecraftVersion, string javaExecutable, string stagingDirectory, Action<string>? progress, CancellationToken cancellationToken, ServerBuildSelection? selectedBuild)
+    {
+        progress?.Invoke("Preparing the compatible Forge build for Minecraft " + minecraftVersion + "...");
+        selectedBuild ??= await GetBuildSelectionAsync("Forge", minecraftVersion, cancellationToken)
+            ?? throw new InvalidOperationException("Forge build information is unavailable.");
         var installer = Path.Combine(stagingDirectory, "forge-installer.jar");
-        await DownloadAsync(url, installer, progress, cancellationToken);
+        await DownloadAsync(selectedBuild.DownloadUrl, installer, progress, cancellationToken);
         await RunInstallerAsync(javaExecutable, installer, stagingDirectory, progress, cancellationToken);
         var argumentsFile = Directory.EnumerateFiles(stagingDirectory, "win_args.txt", SearchOption.AllDirectories)
             .FirstOrDefault(path => path.Contains(Path.Combine("net", "minecraftforge", "forge"), StringComparison.OrdinalIgnoreCase));
@@ -45,25 +79,13 @@ public static class JavaServerSoftwareInstaller
         return new ServerInstallResult(null, Path.GetRelativePath(stagingDirectory, argumentsFile));
     }
 
-    private static async Task<ServerInstallResult> InstallNeoForgeAsync(string minecraftVersion, string javaExecutable, string stagingDirectory, Action<string>? progress, CancellationToken cancellationToken)
+    private static async Task<ServerInstallResult> InstallNeoForgeAsync(string minecraftVersion, string javaExecutable, string stagingDirectory, Action<string>? progress, CancellationToken cancellationToken, ServerBuildSelection? selectedBuild)
     {
-        var parts = minecraftVersion.Split('.');
-        if (parts.Length < 3 || !parts[0].Equals("1", StringComparison.Ordinal))
-            throw new InvalidOperationException("NeoForge version mapping is not available for Minecraft " + minecraftVersion + ".");
-        var prefix = parts[1] + "." + parts[2] + ".";
-        progress?.Invoke("Finding the latest compatible NeoForge build...");
-        using var response = await Client.GetAsync("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml", cancellationToken);
-        response.EnsureSuccessStatusCode();
-        var xml = XDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-        var version = xml.Descendants("version").Select(element => element.Value)
-            .Where(value => value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-            .LastOrDefault();
-        if (string.IsNullOrWhiteSpace(version))
-            throw new InvalidOperationException("NeoForge does not publish a build mapped to Minecraft " + minecraftVersion + ".");
-        var url = "https://maven.neoforged.net/releases/net/neoforged/neoforge/" + version + "/neoforge-" + version + "-installer.jar";
+        progress?.Invoke("Preparing the compatible NeoForge build for Minecraft " + minecraftVersion + "...");
+        selectedBuild ??= await GetBuildSelectionAsync("NeoForge", minecraftVersion, cancellationToken)
+            ?? throw new InvalidOperationException("NeoForge build information is unavailable.");
         var installer = Path.Combine(stagingDirectory, "neoforge-installer.jar");
-        await DownloadAsync(url, installer, progress, cancellationToken);
+        await DownloadAsync(selectedBuild.DownloadUrl, installer, progress, cancellationToken);
         await RunInstallerAsync(javaExecutable, installer, stagingDirectory, progress, cancellationToken);
         var argumentsFile = Directory.EnumerateFiles(stagingDirectory, "win_args.txt", SearchOption.AllDirectories)
             .FirstOrDefault(path => path.Contains(Path.Combine("net", "neoforged", "neoforge"), StringComparison.OrdinalIgnoreCase));
