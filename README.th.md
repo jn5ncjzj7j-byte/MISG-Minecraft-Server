@@ -22,6 +22,8 @@
 - ระบบ Bedrock Add-ons / Resource Packs ค้นหาผ่าน MCPEDL เลือกดาวน์โหลดได้หลายไฟล์ ติดตั้ง `.mcaddon`/`.mcpack` ตรวจสอบ Manifest/Dependencies และเปิดใช้งานกับ World พร้อมแตกไฟล์ ZIP อย่างปลอดภัย
 - หน้า Resource Pack และ Datapack ของ Modrinth มีปุ่มเปลี่ยนหน้าผลการค้นหา
 - ใช้ Modrinth API ค้นหา Resource Pack และ Datapack โดย Resource Pack จะนำ URL CDN และ SHA-1 ไปตั้งค่าใน `server.properties` ส่วน Datapack จะติดตั้งลงในโฟลเดอร์ `datapacks` ของ World ที่เลือก
+- World Manager ดาวน์โหลด World ได้ทั้ง Java (CurseForge Worlds API โดยผู้ใช้ใส่ API key ซึ่งเก็บไว้เฉพาะ session) และ Bedrock (MCPEDL) พร้อมตรวจสอบไฟล์ ZIP/MCWORLD และติดตั้งลงโฟลเดอร์ World ที่ถูกต้อง
+- เพิ่มไอคอนให้ผลลัพธ์จาก API และเมนูคลิกขวาเพื่อเปิดหน้า Description ของ Mod, Plugin, Resource Pack, Datapack, Bedrock Add-on และ World
 - เครื่องมือ `server.properties` แบบค้นหาได้ แสดงค่า true/false เป็นตัวเลือก และแก้ไขตัวเลข/ข้อความได้ พร้อมตั้ง `white-list=false` เป็นค่าเริ่มต้นเมื่อยังไม่ได้กำหนด
 - สำรองโลกเกม กู้คืน นำเข้า/ส่งออก ZIP และจัดการจำนวนไฟล์สำรอง
 - เครื่องมือจัดการ server.properties, ผู้เล่น, Datapack, Resource Pack และหน่วยความจำ Java
@@ -38,7 +40,7 @@
 
 **การทดสอบการทำงานจริง:** ยังต้องทดสอบบน Windows ด้วยเครื่องจริง ได้แก่ การติดตั้ง การสร้างและเปิดเซิร์ฟเวอร์ ตัวติดตั้งซอฟต์แวร์ Bedrock Downloader การกู้คืน Backup, Playit, การ Restart อัตโนมัติ การถอด/เสียบ USB ใหม่ และการถอนการติดตั้ง ยังไม่นับว่าการทดสอบ Windows Runtime เสร็จแล้ว
 
-**ความคืบหน้าเวอร์ชัน 1:** 100% สำหรับขอบเขตฟีเจอร์ที่กำหนดไว้ (30/30 รายการที่มีการ Implement ใน Source Code) ตัวเลขนี้ไม่ใช่ผลการทดสอบหรือการยืนยันความพร้อมเผยแพร่ การทดสอบจริงบน Windows และ USB ยังต้องทำแยกต่างหาก ส่วน Remote Management จะพัฒนาในเวอร์ชันถัดไป
+**ความคืบหน้าเวอร์ชัน 1:** 100% สำหรับขอบเขตฟีเจอร์ที่กำหนดไว้ (31/31 รายการที่มีการ Implement ใน Source Code) ตัวเลขนี้ไม่ใช่ผลการทดสอบหรือการยืนยันความพร้อมเผยแพร่ การทดสอบจริงบน Windows และ USB ยังต้องทำแยกต่างหาก ส่วน Remote Management จะพัฒนาในเวอร์ชันถัดไป
 
 **สถานะ Release:** Workflow เตรียมไว้ให้เผยแพร่ GitHub Release เมื่อ Push Version Tag แล้ว การ Build ผ่านใน PR ไม่ได้หมายความว่ามีการเผยแพร่ Release แล้ว
 
@@ -156,7 +158,7 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>แผนพัฒนาต่อ</summary>
 
-**ความคืบหน้าด้านการพัฒนาเวอร์ชัน 1: 100% (มีโค้ดแล้ว 30 จาก 30 รายการในขอบเขตเวอร์ชัน 1)**
+**ความคืบหน้าด้านการพัฒนาเวอร์ชัน 1: 100% (มีโค้ดแล้ว 31 จาก 31 รายการในขอบเขตเวอร์ชัน 1)**
 
 เปอร์เซ็นต์นี้นับเฉพาะรายการที่มีการพัฒนาโค้ดแล้ว ไม่ใช่อัตราการทดสอบผ่านหรือคะแนนความพร้อมสำหรับเผยแพร่ รายการที่ทำเครื่องหมายว่าเสร็จแล้วยังต้องทดสอบการทำงานจริงบน Windows
 
@@ -174,7 +176,8 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 - [x] บันทึก แสดงรายการ ใช้ และลบชุดการตั้งค่า server.properties แยกตามเซิร์ฟเวอร์
 - [x] สำรองโลกอัตโนมัติตามช่วงเวลาแยกแต่ละเซิร์ฟเวอร์ พร้อมระบบเก็บไฟล์สำรองล่าสุด
 - [x] ประวัติผู้เล่นเข้า/ออก และระบบดู Console สดของหลายเซิร์ฟเวอร์
-- [x] World Manager สำหรับนำเข้า/ส่งออก World แบบ ZIP และสลับ World ที่ใช้งาน
+- [x] World Manager สำหรับนำเข้า/ส่งออก World แบบ ZIP สลับ World และดาวน์โหลด World สำหรับ Java/Bedrock
+- [x] ไอคอนผลลัพธ์ API และเมนูคลิกขวาเปิดหน้า Description ใน Browser ต่าง ๆ
 - [x] ค้นหา Modrinth ติดตั้ง Add-on และตรวจสอบอัปเดตของ Add-on ที่ติดตามไว้
 - [x] สำรองโลกเกม กู้คืน นำเข้า/ส่งออก ZIP และจัดการจำนวน Backup
 - [x] เครื่องมือแก้ไข server.properties
