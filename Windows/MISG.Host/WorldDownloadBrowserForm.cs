@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -221,7 +222,7 @@ public sealed class WorldDownloadBrowserForm : Form
 
     private async Task SearchMcpedlAsync()
     {
-        var url = new UriBuilder("https://mcpedl.com/") { Query = "s=" + Uri.EscapeDataString((_search.Text.Trim().Length == 0 ? "maps" : _search.Text.Trim())) }.Uri;
+        var url = new UriBuilder("https://mcpedl.com/category/maps/") { Query = "s=" + Uri.EscapeDataString(_search.Text.Trim()) }.Uri;
         using var response = await Client.GetAsync(url);
         response.EnsureSuccessStatusCode();
         var document = await new HtmlParser().ParseDocumentAsync(await response.Content.ReadAsStringAsync());
@@ -359,8 +360,9 @@ public sealed class WorldDownloadBrowserForm : Form
                 resolveResponse.EnsureSuccessStatusCode();
                 using var resolveDoc = JsonDocument.Parse(await resolveResponse.Content.ReadAsStringAsync());
                 var value = resolveDoc.RootElement.GetProperty("data").GetString();
-                if (!Uri.TryCreate(value, UriKind.Absolute, out downloadUri!) || downloadUri.Scheme != Uri.UriSchemeHttps)
+                if (!Uri.TryCreate(value, UriKind.Absolute, out var resolvedUri) || resolvedUri.Scheme != Uri.UriSchemeHttps)
                     throw new InvalidDataException("CurseForge did not provide a valid HTTPS download URL.");
+                downloadUri = resolvedUri;
             }
             else
             {
