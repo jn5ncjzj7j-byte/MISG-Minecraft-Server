@@ -28,7 +28,7 @@ This single percentage covers the existing Windows application, the separate Web
 - [ ] Verify Web Only package contents and SHA-256 validation.
 - [ ] Test repeated launch and activation of the first WebHost window on Windows.
 - [ ] Test that closing all WebHost instances allows a new PIN and port on the next launch.
-- [ ] Test LAN access and PIN login from another device.
+- [ ] Test LAN access and PIN login from another device, and confirm public IP requests are blocked.
 - [ ] Test server list, start, stop, and console commands through the browser.
 - [ ] Test fresh Web Only installation on USB and confirm no Desktop Host files are installed.
 - [ ] Regression-test the unchanged Desktop App installation path.
