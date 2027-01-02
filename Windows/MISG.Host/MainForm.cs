@@ -875,6 +875,7 @@ public sealed class MainForm : Form
         var automaticLabel = profile is not null && profile.Id == automaticId ? "  ·  AUTO" : "";
         _selectedName.Text = profile is null ? "No server selected" : profile.Name + "  ·  " + profile.Edition + automaticLabel;
         _serverPropertiesButton.Enabled = profile is not null;
+        _modsButton.Text = profile?.Edition == "Bedrock" ? "Add-ons / Resource Packs" : "Mods / Plugins";
         var running = profile is not null && IsRunning(profile);
         _start.Text = running ? "■  Stop server" : "▶  Start server";
         _start.BackColor = running ? Color.FromArgb(190, 65, 75) : _accent;
@@ -1059,9 +1060,15 @@ public sealed class MainForm : Form
             MessageBox.Show(this, "Select a server first.", "No server selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        if (profile.Edition != "Java")
+
+        var directory = _store.GetDirectory(profile);
+        if (string.IsNullOrEmpty(directory))
+            return;
+
+        if (profile.Edition == "Bedrock")
         {
-            MessageBox.Show(this, "Modrinth downloads are available for Java servers. Bedrock add-on support is not available yet.", "Unsupported server edition", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            using var bedrockDialog = new BedrockAddonBrowserForm(profile, directory);
+            bedrockDialog.ShowDialog(this);
             return;
         }
         if (!profile.ServerSoftware.Equals("Fabric", StringComparison.OrdinalIgnoreCase) &&
@@ -1073,9 +1080,6 @@ public sealed class MainForm : Form
             MessageBox.Show(this, "Choose a Fabric server for mods or a Paper server for plugins. Vanilla does not load these add-ons.", "Unsupported server software", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        var directory = _store.GetDirectory(profile);
-        if (string.IsNullOrEmpty(directory))
-            return;
         using var dialog = new ModrinthDownloaderForm(profile, directory);
         dialog.ShowDialog(this);
     }
