@@ -26,8 +26,8 @@ internal sealed class SetupBootstrapForm : Form
     {
         MISG.Host.ResponsiveLayout.Enable(this);
         Text = "MISG Minecraft Server Manager Setup";
-        ClientSize = new Size(620, 520);
-        MinimumSize = new Size(560, 500);
+        ClientSize = new Size(620, 560);
+        MinimumSize = new Size(560, 540);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
@@ -40,7 +40,7 @@ internal sealed class SetupBootstrapForm : Form
         Controls.Add(new Label { Text = "MISG Minecraft Server Manager", Font = new Font("Segoe UI", 23, FontStyle.Bold), AutoSize = true, Location = new Point(28, 28) });
         Controls.Add(new Label { Text = "Install MISG and choose a folder on this PC, an external drive, or a USB drive for your server data.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(30, 82) });
         Controls.Add(new Label { Text = "Choose destination folder", AutoSize = true, Location = new Point(30, 132) });
-        Controls.Add(new Label { Text = "Storage space: at least 2 GB free for a small setup; 8 GB or more is recommended. Large worlds, mods and backups need extra space.", ForeColor = Color.FromArgb(255, 205, 120), AutoSize = false, Location = new Point(30, 292), Size = new Size(560, 30) });
+        Controls.Add(new Label { Text = "Storage space: at least 2 GB free for a small setup; 8 GB or more is recommended. Large worlds, mods and backups need extra space.", ForeColor = Color.FromArgb(255, 205, 120), AutoSize = false, Location = new Point(30, 325), Size = new Size(560, 30) });
 
         _destination.SetBounds(30, 160, 435, 36);
         _destination.ReadOnly = true;
@@ -56,7 +56,7 @@ internal sealed class SetupBootstrapForm : Form
         _shortcuts.Text = "Create Desktop, Start Menu and installation-folder shortcuts";
         _shortcuts.Checked = true;
         _shortcuts.AutoSize = true;
-        _shortcuts.Location = new Point(30, 265);
+        _shortcuts.Location = new Point(30, 295);
         Controls.Add(_shortcuts);
 
         var modeLabel = new Label { Text = "Installation type", AutoSize = true, Location = new Point(30, 210) };
@@ -68,18 +68,18 @@ internal sealed class SetupBootstrapForm : Form
         Controls.Add(_desktopMode);
         _webOnlyMode.Text = "Web Only — background host and browser dashboard";
         _webOnlyMode.AutoSize = true;
-        _webOnlyMode.Location = new Point(300, 235);
+        _webOnlyMode.Location = new Point(30, 265);
         Controls.Add(_webOnlyMode);
 
         _status.Text = "The installer downloads and verifies the required files automatically.";
         _status.ForeColor = Color.Silver;
-        _status.Location = new Point(30, 330);
+        _status.Location = new Point(30, 360);
         _status.Size = new Size(560, 48);
         Controls.Add(_status);
 
         _progressText.Text = "0%";
         _progressText.ForeColor = Color.Silver;
-        _progressText.Location = new Point(30, 378);
+        _progressText.Location = new Point(30, 408);
         _progressText.Size = new Size(560, 22);
         _progressText.Visible = false;
         Controls.Add(_progressText);
@@ -87,12 +87,12 @@ internal sealed class SetupBootstrapForm : Form
         _progress.Minimum = 0;
         _progress.Maximum = 100;
         _progress.Value = 0;
-        _progress.SetBounds(30, 402, 560, 12);
+        _progress.SetBounds(30, 432, 560, 12);
         _progress.Visible = false;
         Controls.Add(_progress);
 
         _install.Text = "Download and Install";
-        _install.SetBounds(30, 445, 210, 44);
+        _install.SetBounds(30, 475, 210, 44);
         _install.BackColor = Color.FromArgb(105, 92, 255);
         _install.ForeColor = Color.White;
         _install.FlatStyle = FlatStyle.Flat;
@@ -100,7 +100,7 @@ internal sealed class SetupBootstrapForm : Form
         _install.Click += async (_, _) => await InstallAsync();
         Controls.Add(_install);
 
-        var close = MakeButton("Close", 478, 445, 112, 44);
+        var close = MakeButton("Close", 478, 475, 112, 44);
         close.Click += (_, _) => Close();
         Controls.Add(close);
     }
