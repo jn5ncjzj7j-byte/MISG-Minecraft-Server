@@ -21,15 +21,18 @@ internal sealed class WebDashboardServer : IAsyncDisposable
     private readonly ConcurrentDictionary<string, LoginAttempt> _loginAttempts = new(StringComparer.Ordinal);
     private readonly string _pin;
     private readonly int _requestedPort;
+    private readonly string _lastPinHashPath;
     private const string SessionCookie = "MISG.Web.Session";
     public int Port { get; private set; }
 
     public WebDashboardServer(WebHostService host)
     {
         _host = host;
-        _pin = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         var config = Path.Combine(PortablePaths.Root, "data", "config");
         Directory.CreateDirectory(config);
+        _lastPinHashPath = Path.Combine(config, "web-dashboard.last-pin.sha256");
+        var previousPinHash = File.Exists(_lastPinHashPath) ? File.ReadAllText(_lastPinHashPath).Trim() : "";
+        _pin = CreateSessionPin(previousPinHash);
         var lastPortPath = Path.Combine(config, "web-dashboard.last-port");
         var lastPort = File.Exists(lastPortPath) && int.TryParse(File.ReadAllText(lastPortPath).Trim(), out var parsed) ? parsed : 0;
         _requestedPort = FindAvailablePort(lastPort);
@@ -47,6 +50,19 @@ internal sealed class WebDashboardServer : IAsyncDisposable
         Port = _requestedPort;
         var config = Path.Combine(PortablePaths.Root, "data", "config");
         File.WriteAllText(Path.Combine(config, "web-dashboard.last-port"), Port.ToString());
+        File.WriteAllText(_lastPinHashPath, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_pin))));
+    }
+
+    private static string CreateSessionPin(string previousHash)
+    {
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var pin = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(pin)));
+            if (!string.Equals(hash, previousHash, StringComparison.OrdinalIgnoreCase))
+                return pin;
+        }
+        throw new InvalidOperationException("A new Web Dashboard PIN could not be generated.");
     }
 
     private static int FindAvailablePort(int previousPort)
