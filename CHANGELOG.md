@@ -2,7 +2,19 @@
 
 All notable changes to MISG are documented here.
 
-## [0.4.10-dev] - 2027-01-02
+## [0.4.10-dev2] - 2027-01-02
+
+### Added
+- Add a persistent MISG system-tray icon while the Host is running.
+
+### Changed
+- Let Setup discover the newest published release, including development prereleases.
+- Let the in-app updater compare stable and numbered `-dev` versions and install newer development builds.
+- Publish `-dev` tags as GitHub prereleases so development releases do not replace the latest stable release.
+
+### Verification
+- Windows CI and runtime verification are pending.
+- Web Only installer mode and LAN Web Host are not included in this development release.
 
 ### Added
 - Add stable-first server build selection for Paper, Fabric, Forge, and NeoForge, with a clear confirmation prompt before using an unstable build.

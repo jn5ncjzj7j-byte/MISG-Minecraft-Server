@@ -10,56 +10,87 @@ namespace MISG.Host;
 
 internal static class UpdateChecker
 {
-    private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-USB";
+    private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-Server";
     private const string PackageName = "MISG-Minecraft-USB-Windows-x64.zip";
     private static readonly HttpClient Client = CreateClient();
-    private static readonly System.Windows.Forms.Timer Timer = new() { Interval = 60000 };
+    private static readonly System.Windows.Forms.Timer Timer = new() { Interval = 6 * 60 * 60 * 1000 };
+    private static readonly string StatePath = Path.Combine(AppContext.BaseDirectory, "config", "update-check.json");
+    private static DateTimeOffset _nextCheckUtc = DateTimeOffset.MinValue;
+    private static string? _etag;
     private static bool _checking;
     private static bool _backgroundErrorShown;
     private static string? _lastPromptedVersion;
 
     public static void Start()
     {
+        LoadState();
         Timer.Tick += async (_, _) => await CheckAsync();
         Timer.Start();
+        _ = CheckAsync();
     }
 
     private static async Task CheckAsync()
     {
-        if (_checking)
+        if (_checking || DateTimeOffset.UtcNow < _nextCheckUtc)
             return;
 
         _checking = true;
         try
         {
-            using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases?per_page=20");
+            if (!string.IsNullOrWhiteSpace(_etag) &&
+                System.Net.Http.Headers.EntityTagHeaderValue.TryParse(_etag, out var entityTag))
+                request.Headers.IfNoneMatch.Add(entityTag);
+
+            using var response = await Client.SendAsync(request);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotModified)
+            {
+                ScheduleNextCheck(TimeSpan.FromHours(24));
+                return;
+            }
+
+            if (response.StatusCode is System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.Forbidden)
+            {
+                ScheduleNextCheck(GetRateLimitDelay(response));
+                return;
+            }
+
             response.EnsureSuccessStatusCode();
-            using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            _backgroundErrorShown = false;
-            var root = release.RootElement;
-            if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())
+            if (response.Headers.ETag is not null)
+                _etag = response.Headers.ETag.ToString();
+            ScheduleNextCheck(TimeSpan.FromHours(24));
+
+            using var releases = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = releases.RootElement;
+            if (root.ValueKind != JsonValueKind.Array)
+                return;
+            var latest = root.EnumerateArray().FirstOrDefault(item =>
+                !item.GetProperty("draft").GetBoolean() &&
+                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == PackageName) &&
+                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == "SHA256SUMS.txt"));
+            if (latest.ValueKind == JsonValueKind.Undefined)
                 return;
 
-            var tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
-            if (!TryParseVersion(tag, out var remoteVersion))
+            var tag = latest.GetProperty("tag_name").GetString() ?? string.Empty;
+            if (!TryParseVersion(tag, out var remoteVersion, out var remotePrerelease))
                 return;
 
-            var localVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0, 0);
-            if (remoteVersion <= NormalizeVersion(localVersion) || tag == _lastPromptedVersion)
+            var assembly = Assembly.GetExecutingAssembly();
+            var localTag = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?.Split('+', 2)[0] ?? assembly.GetName().Version?.ToString() ?? "0.0.0";
+            if (!TryParseVersion(localTag, out var localVersion, out var localPrerelease) ||
+                CompareVersions(remoteVersion, remotePrerelease, localVersion, localPrerelease) <= 0 ||
+                tag == _lastPromptedVersion)
                 return;
 
             _lastPromptedVersion = tag;
             using var prompt = new UpdatePromptForm(tag);
             if (prompt.ShowDialog() == DialogResult.OK)
-                await DownloadAndLaunchAsync(root);
+                await DownloadAndLaunchAsync(latest);
         }
-        catch (Exception ex)
+        catch
         {
-            if (!_backgroundErrorShown)
-            {
-                _backgroundErrorShown = true;
-                MessageBox.Show($"MISG could not check or install the update.\n\n{ex.Message}", "MISG Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            ScheduleNextCheck(TimeSpan.FromHours(12));
         }
         finally
         {
@@ -67,6 +98,64 @@ internal static class UpdateChecker
         }
     }
 
+    private static TimeSpan GetRateLimitDelay(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter?.Delta is TimeSpan retryDelay && retryDelay > TimeSpan.Zero)
+            return retryDelay;
+        if (response.Headers.RetryAfter?.Date is DateTimeOffset retryDate && retryDate > DateTimeOffset.UtcNow)
+            return retryDate - DateTimeOffset.UtcNow;
+        if (response.Headers.TryGetValues("X-RateLimit-Reset", out var resetValues) &&
+            long.TryParse(resetValues.FirstOrDefault(), out var resetUnix))
+        {
+            var reset = DateTimeOffset.FromUnixTimeSeconds(resetUnix);
+            if (reset > DateTimeOffset.UtcNow)
+                return reset - DateTimeOffset.UtcNow;
+        }
+        return TimeSpan.FromHours(24);
+    }
+
+    private static void ScheduleNextCheck(TimeSpan delay)
+    {
+        if (delay < TimeSpan.FromHours(1))
+            delay = TimeSpan.FromHours(1);
+        _nextCheckUtc = DateTimeOffset.UtcNow.Add(delay);
+        SaveState();
+    }
+
+    private static void LoadState()
+    {
+        try
+        {
+            if (!File.Exists(StatePath))
+                return;
+            using var state = JsonDocument.Parse(File.ReadAllText(StatePath));
+            var root = state.RootElement;
+            if (root.TryGetProperty("nextCheckUtc", out var next) &&
+                next.ValueKind == JsonValueKind.String &&
+                DateTimeOffset.TryParse(next.GetString(), out var parsed))
+                _nextCheckUtc = parsed;
+            if (root.TryGetProperty("etag", out var etag) && etag.ValueKind == JsonValueKind.String)
+                _etag = etag.GetString();
+        }
+        catch
+        {
+            _nextCheckUtc = DateTimeOffset.MinValue;
+            _etag = null;
+        }
+    }
+
+    private static void SaveState()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(StatePath)!);
+            var state = new { nextCheckUtc = _nextCheckUtc, etag = _etag };
+            File.WriteAllText(StatePath, JsonSerializer.Serialize(state));
+        }
+        catch
+        {
+        }
+    }
     private static async Task DownloadAndLaunchAsync(JsonElement release)
     {
         var assets = release.GetProperty("assets").EnumerateArray().ToList();
@@ -144,18 +233,24 @@ internal static class UpdateChecker
         return uri.ToString();
     }
 
-    private static bool TryParseVersion(string tag, out Version version)
+    private static bool TryParseVersion(string tag, out Version version, out int prerelease)
     {
         version = new Version(0, 0, 0, 0);
-        var value = tag.Trim();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(value, @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$"))
+        prerelease = int.MaxValue;
+        var match = System.Text.RegularExpressions.Regex.Match(tag.Trim(), @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-dev(?<dev>\d*))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!match.Success)
             return false;
-        return Version.TryParse(value.TrimStart('v', 'V'), out version);
+        if (!Version.TryParse($"{match.Groups[1].Value}.{match.Groups[2].Value}.{match.Groups[3].Value}", out version))
+            return false;
+        if (match.Groups["dev"].Success)
+            prerelease = int.TryParse(match.Groups["dev"].Value, out var devNumber) && devNumber > 0 ? devNumber : 1;
+        return true;
     }
 
-    private static Version NormalizeVersion(Version version)
+    private static int CompareVersions(Version left, int leftPrerelease, Version right, int rightPrerelease)
     {
-        return new Version(version.Major, Math.Max(0, version.Minor), Math.Max(0, version.Build), Math.Max(0, version.Revision));
+        var baseComparison = left.CompareTo(right);
+        return baseComparison != 0 ? baseComparison : leftPrerelease.CompareTo(rightPrerelease);
     }
 
     private static HttpClient CreateClient()

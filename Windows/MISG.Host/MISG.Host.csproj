@@ -9,7 +9,7 @@
     <RootNamespace>MISG.Host</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
-    <Version>0.4.10-dev</Version>
+    <Version>0.4.10-dev2</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="2.88.9" />

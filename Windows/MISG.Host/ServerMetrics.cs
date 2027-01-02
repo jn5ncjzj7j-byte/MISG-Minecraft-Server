@@ -16,13 +16,16 @@ public sealed class ServerMetrics
         try
         {
             if (process.HasExited)
-                return "RAM Usage —  ·  CPU Usage —  ·  GPU Usage —";
+                return "RAM Usage —  ·  CPU Usage —";
 
             process.Refresh();
             var ram = FormatBytes(process.WorkingSet64);
             var cpu = GetCpuUsage(process);
             var gpu = GetGpuUsage(process.Id);
-            return "RAM Usage " + ram + "  ·  CPU Usage " + cpu + "  ·  GPU Usage " + gpu;
+            var values = new List<string> { "RAM Usage " + ram, "CPU Usage " + cpu };
+            if (gpu is not null)
+                values.Add("GPU Usage " + gpu);
+            return string.Join("  ·  ", values);
         }
         catch (InvalidOperationException)
         {
@@ -30,7 +33,7 @@ public sealed class ServerMetrics
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            return "RAM Usage unavailable  ·  CPU Usage —  ·  GPU Usage —";
+            return "RAM Usage unavailable  ·  CPU Usage —";
         }
     }
 
@@ -60,7 +63,7 @@ public sealed class ServerMetrics
         }
     }
 
-    private static string GetGpuUsage(int processId)
+    private static string? GetGpuUsage(int processId)
     {
         try
         {
@@ -87,11 +90,11 @@ public sealed class ServerMetrics
 
             return found
                 ? Math.Clamp(maximumUsage, 0d, 100d).ToString("0.0", CultureInfo.InvariantCulture) + "%"
-                : "—";
+                : null;
         }
         catch
         {
-            return "—";
+            return null;
         }
     }
 

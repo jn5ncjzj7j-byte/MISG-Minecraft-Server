@@ -2,19 +2,19 @@
 
 ## Development & Fix Progress
 
-**Current development build:** `v0.4.10-dev` · [Combined pull request #20](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/20)
+**Current development build:** `v0.4.10-dev2` · [Dev2 release preparation](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/23)
 
-| Issue group | Reported problem / change | Status |
-|---|---|---|
-| Existing issue | RAM usage label overlapped the server title/version | Code included in PR #20; Windows verification pending |
-| Existing issue | Playit should detect and reuse an existing local installation, then connect and retrieve the tunnel address | Code included in PR #20; Windows verification pending |
-| Existing issue | Download progress appeared before starting, sat behind controls, and repeated transfer size | UI changes included in PR #20; Windows verification pending |
-| New issue | Bedrock add-on search showed duplicate entries and looked too much like the Java mod browser | De-duplication and Bedrock-specific UI included in PR #20; Windows verification pending |
-| New issue | Use a compatible unstable server build only when no stable build exists, with a warning and confirmation first | Stable-first fallback and confirmation included in PR #20; Windows verification pending |
-| CI | Windows Host, Agent, Setup, and package build | Passed in GitHub Actions run #367 |
-| Release | Publish `v0.4.10-dev` | Not published; PR #20 remains open |
+| Issue group | Reported problem / change | Implementation | Windows verification | Status |
+|---|---|---:|---:|---|
+| Existing issue | RAM usage label overlapped the server title/version | 100% | Pending | Code included in PR #20 |
+| Existing issue | Playit should detect and reuse an existing local installation, then connect and retrieve the tunnel address | 100% | Pending | Code included in PR #20 |
+| Existing issue | Download progress appeared before starting, sat behind controls, and repeated transfer size | 100% | Pending | UI changes included in PR #20 |
+| New issue | Bedrock add-on search showed duplicate entries and looked too much like the Java mod browser | 100% | Pending | De-duplication and Bedrock-specific UI included in PR #20 |
+| New issue | Use a compatible unstable server build only when no stable build exists, with a warning and confirmation first | 100% | Pending | Stable-first fallback and confirmation included in PR #20 |
+| CI | Windows Host, Agent, Setup, and package build | 100% | Passed | GitHub Actions run #367 |
+| Bootstrap Setup update flow | Download latest published stable or development package, verify SHA-256, and install/repair the selected MISG folder | 100% | Pending | Source implemented; published-release and Windows update flow still need verification |\n| System tray icon | Show the MISG logo while the Host is running and allow opening or exiting from the tray menu | 100% | Pending | Tray icon is made visible during normal app launch; runtime test pending |\n| Web Only installer mode | Offer a browser-only management installation without the full desktop dashboard | 0% | Not tested | Planned; not implemented yet |\n| LAN Web Host | Serve the management UI to other devices on the same LAN with PIN protection and an automatically selected free port | 0% | Not tested | Planned; not implemented yet |\n| Dev2 release | Publish `v0.4.10-dev2` as a GitHub prerelease with Setup, package and SHA-256 assets | 0% | Not applicable | Workflow prepared; tag push and release verification pending |
 
-**How progress is counted:** “Code included” means the change is committed to the development PR. “CI passed” means the automated Windows build/package workflow succeeded. “Tested and working” will only be shown after the behavior is verified in the Windows app.
+**How progress is counted:** Implementation is the percentage of the requested code change completed, not a runtime test score. Windows verification remains **Pending** until the behavior is tested on a real Windows PC. CI passing confirms the automated build/package workflow only; it does not prove runtime behavior.
 
 
 See [CHANGELOG.md](CHANGELOG.md) for release changes and version history.
@@ -156,6 +156,8 @@ MISG does not bundle Minecraft server binaries. Obtain server software from its 
 
 A server may be reachable by other devices on the local network. Router port forwarding is not configured automatically. The optional Playit onboarding explains how to use the third-party service; users still need to sign in and configure their own tunnel. Windows Firewall may ask for permission when a server starts.
 
+**Planned Web Only mode:** the Windows host PC runs the MISG web service, while phones, tablets, and other PCs on the same LAN open its displayed local-network URL in a browser. The service will select an available port automatically at startup, keep that port for the lifetime of the running service, and display the actual URL only after the listener is ready. A restart may select a different port. LAN access must require an access PIN/code; no router port forwarding or public internet exposure is intended. This is a planned feature and is not yet implemented or verified.
+
 </details>
 
 <details>
@@ -176,7 +178,7 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 
 **Version 1 implementation roadmap: 100% (31 of 31 scoped implementation milestones have source-code implementations).**
 
-This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. Secure remote management is deferred to a later version.
+This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. The LAN Web Only mode, browser-only installer selection, LAN authentication, and dynamic-port web host are planned separately from the completed v1 implementation scope and are not included in the 31/31 v1 percentage. The progress table tracks these separately at 0% until code is implemented.
 
 - [x] Windows Host, automation Agent, and Setup application structure
 - [x] Portable USB data layout and server profile management
@@ -214,7 +216,7 @@ This percentage covers the agreed Windows v1 feature scope only. It is not a tes
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
 - [ ] Complete USB portability tests across different PCs, drive letters, reconnects, and uninstall scenarios
 - [ ] Verify Bedrock and third-party server downloads against trusted publisher-provided checksums/signatures where available
-- [ ] Add secure remote management for trusted devices in a later version
+- [ ] Add LAN Web Only management for trusted devices, with automatic available-port selection, a displayed LAN URL, and PIN/code authentication
 
 </details>
 
