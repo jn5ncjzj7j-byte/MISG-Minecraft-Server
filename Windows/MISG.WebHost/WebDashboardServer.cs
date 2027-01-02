@@ -6,8 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
+using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
 
 using MISG.Host;
@@ -21,6 +20,7 @@ internal sealed class WebDashboardServer : IAsyncDisposable
     private readonly ConcurrentDictionary<string, DateTime> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, LoginAttempt> _loginAttempts = new(StringComparer.Ordinal);
     private readonly string _pin;
+    private readonly int _requestedPort;
     private const string SessionCookie = "MISG.Web.Session";
     public int Port { get; private set; }
 
@@ -28,8 +28,13 @@ internal sealed class WebDashboardServer : IAsyncDisposable
     {
         _host = host;
         _pin = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var config = Path.Combine(PortablePaths.Root, "data", "config");
+        Directory.CreateDirectory(config);
+        var lastPortPath = Path.Combine(config, "web-dashboard.last-port");
+        var lastPort = File.Exists(lastPortPath) && int.TryParse(File.ReadAllText(lastPortPath).Trim(), out var parsed) ? parsed : 0;
+        _requestedPort = FindAvailablePort(lastPort);
         var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(0));
+        builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(_requestedPort));
         _app = builder.Build();
         MapRoutes();
     }
@@ -39,12 +44,22 @@ internal sealed class WebDashboardServer : IAsyncDisposable
     public async Task StartAsync()
     {
         await _app.StartAsync();
-        var server = _app.Services.GetRequiredService<IServer>();
-        var addresses = server.Features.Get<IServerAddressesFeature>()?.Addresses;
-        var address = addresses?.FirstOrDefault(value => value.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
-        if (address is null || !Uri.TryCreate(address, UriKind.Absolute, out var uri))
-            throw new InvalidOperationException("The Web Dashboard could not determine its listening port.");
-        Port = uri.Port;
+        Port = _requestedPort;
+        var config = Path.Combine(PortablePaths.Root, "data", "config");
+        File.WriteAllText(Path.Combine(config, "web-dashboard.last-port"), Port.ToString());
+    }
+
+    private static int FindAvailablePort(int previousPort)
+    {
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            using var listener = new TcpListener(IPAddress.Any, 0);
+            listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            if (port != previousPort)
+                return port;
+        }
+        throw new InvalidOperationException("A new Web Dashboard port could not be selected.");
     }
 
     private void MapRoutes()
