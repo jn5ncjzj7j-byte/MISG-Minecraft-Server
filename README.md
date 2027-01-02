@@ -24,6 +24,7 @@ Server features currently present in the source:
 - Modrinth API browsers for resource packs and datapacks; resource packs apply their CDN URL and SHA-1 to `server.properties`, while datapacks install into the selected world's `datapacks` folder.
 - Searchable `server.properties` editor with true/false dropdowns, numeric/text editing, and `white-list=false` as the default when unset.
 - Manual world backup, restore, ZIP import/export, and backup retention.
+- Bedrock World Manager supports importing `.mcworld` and `.mctemplate` files and exporting worlds as either format; imported worlds can be selected as the active world for the next server start. Java worlds continue to use ZIP import/export.
 - World download browser in World Manager: Java worlds from the CurseForge Worlds API (user-provided API key, session-only) and Bedrock worlds from MCPEDL; downloaded archives are validated and installed into the correct edition's world folder.
 - API catalogue icons and right-click description-page links across mod, plugin, resource-pack, datapack, Bedrock add-on, and world browsers.
 - Server properties, player, datapack, resource-pack, and Java memory settings managers.
