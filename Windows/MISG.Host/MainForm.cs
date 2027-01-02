@@ -1067,6 +1067,11 @@ public sealed class MainForm : Form
 
         if (profile.Edition == "Bedrock")
         {
+            if (IsRunning(profile))
+            {
+                MessageBox.Show(this, "Stop the Bedrock server before installing add-ons or resource packs. Restart it after installation to load the selected packs.", "Server is running", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             using var bedrockDialog = new BedrockAddonBrowserForm(profile, directory);
             bedrockDialog.ShowDialog(this);
             return;
