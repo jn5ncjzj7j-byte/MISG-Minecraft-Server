@@ -7,7 +7,8 @@ internal sealed class WebHostService
 {
     private readonly ProfileStore _store;
     private readonly ConcurrentDictionary<string, ServerRunner> _runners = new(StringComparer.Ordinal);
-    private readonly SemaphoreSlim _gate = new(1, 1);\n    private readonly ConcurrentDictionary<string, ConcurrentQueue<string>> _consoleHistory = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly ConcurrentDictionary<string, ConcurrentQueue<string>> _consoleHistory = new(StringComparer.Ordinal);
 
     public event Action? ShutdownRequested;
 
@@ -78,7 +79,28 @@ internal sealed class WebHostService
         }
     }
 
-    public IReadOnlyList<string> GetConsoleLines(string id)\n    {\n        var profile = FindProfile(id);\n        var queue = _consoleHistory.GetOrAdd(profile.Id, _ => new ConcurrentQueue<string>());\n        return queue.ToArray().TakeLast(500).ToList();\n    }\n\n    public async Task<string> CreateBackupAsync(string id)\n    {\n        var profile = FindProfile(id);\n        var runner = GetRunner(profile);\n        if (runner.IsRunning)\n            throw new InvalidOperationException("Stop the server before creating a world backup.");\n        var directory = _store.GetDirectory(profile);\n        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))\n            throw new DirectoryNotFoundException("The server profile folder could not be found.");\n        var path = await Task.Run(() => BackupService.CreateBackup(profile, directory, PortablePaths.Root));\n        BackupService.ApplyRetention(profile, PortablePaths.Root, 10);\n        return Path.GetFileName(path);\n    }\n\n    public Task SendWebServerCommandAsync(string id, string command)
+    public IReadOnlyList<string> GetConsoleLines(string id)
+    {
+        var profile = FindProfile(id);
+        var queue = _consoleHistory.GetOrAdd(profile.Id, _ => new ConcurrentQueue<string>());
+        return queue.ToArray().TakeLast(500).ToList();
+    }
+
+    public async Task<string> CreateBackupAsync(string id)
+    {
+        var profile = FindProfile(id);
+        var runner = GetRunner(profile);
+        if (runner.IsRunning)
+            throw new InvalidOperationException("Stop the server before creating a world backup.");
+        var directory = _store.GetDirectory(profile);
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+            throw new DirectoryNotFoundException("The server profile folder could not be found.");
+        var path = await Task.Run(() => BackupService.CreateBackup(profile, directory, PortablePaths.Root));
+        BackupService.ApplyRetention(profile, PortablePaths.Root, 10);
+        return Path.GetFileName(path);
+    }
+
+    public Task SendWebServerCommandAsync(string id, string command)
     {
         var profile = FindProfile(id);
         var runner = GetRunner(profile);
@@ -101,7 +123,13 @@ internal sealed class WebHostService
         return _runners.GetOrAdd(profile.Id, _ =>
         {
             var runner = new ServerRunner();
-            runner.Output += line =>\n            {\n                var history = _consoleHistory.GetOrAdd(profile.Id, _ => new ConcurrentQueue<string>());\n                history.Enqueue(DateTime.Now.ToString("HH:mm:ss") + " " + line);\n                while (history.Count > 500 && history.TryDequeue(out _)) { }\n                PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);\n            };
+            runner.Output += line =>
+            {
+                var history = _consoleHistory.GetOrAdd(profile.Id, _ => new ConcurrentQueue<string>());
+                history.Enqueue(DateTime.Now.ToString("HH:mm:ss") + " " + line);
+                while (history.Count > 500 && history.TryDequeue(out _)) { }
+                PlayerHistoryService.RecordOutput(profile, line, PortablePaths.Root);
+            };
             return runner;
         });
     }
