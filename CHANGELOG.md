@@ -5,7 +5,7 @@ All notable changes to MISG are documented here.
 ## [0.4.10-dev] - 2027-01-02
 
 ### Added
-- Add stable-first server build selection for Paper, Fabric, and Forge, with a clear confirmation prompt before using an unstable build.
+- Add stable-first server build selection for Paper, Fabric, Forge, and NeoForge, with a clear confirmation prompt before using an unstable build.
 - Add Bedrock add-on result de-duplication and a Bedrock-specific add-on browser identity and styling.
 - Detect an existing Playit installation and reuse it when available.
 
