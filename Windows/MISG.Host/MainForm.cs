@@ -1396,12 +1396,17 @@ public sealed class MainForm : Form
             var network = await Task.Run(() =>
             {
                 var port = profile is null ? null : NetworkStatusService.GetServerPort(directory, profile.Edition);
+                var crossplay = profile is not null && profile.Edition.Equals("Java", StringComparison.OrdinalIgnoreCase) && profile.BedrockCrossplayEnabled;
+                var bedrockPort = crossplay ? GetBedrockCrossplayPort(directory) : (int?)null;
                 var localAddress = NetworkStatusService.GetLocalAddress();
                 var serviceRunning = PlayitAgentService.IsServiceRunning();
                 var tunnelStatus = serviceRunning
                     ? NetworkStatusService.GetPlayitTunnelStatus(port)
                     : new NetworkStatusService.PlayitTunnelStatus(false, null);
-                return (Port: port, LocalAddress: localAddress, ServiceRunning: serviceRunning, TunnelStatus: tunnelStatus);
+                var bedrockTunnelStatus = crossplay && serviceRunning
+                    ? NetworkStatusService.GetPlayitTunnelStatus(bedrockPort)
+                    : new NetworkStatusService.PlayitTunnelStatus(false, null);
+                return (Port: port, BedrockPort: bedrockPort, Crossplay: crossplay, LocalAddress: localAddress, ServiceRunning: serviceRunning, TunnelStatus: tunnelStatus, BedrockTunnelStatus: bedrockTunnelStatus);
             });
 
             if (IsDisposed || requestId != _networkRefreshGeneration || (_profiles.SelectedItem as ServerProfile)?.Id != profileId)
@@ -1412,7 +1417,16 @@ public sealed class MainForm : Form
                 : "Local IP: " + network.LocalAddress + (network.Port is null ? "" : ":" + network.Port);
             var playitStatus = network.TunnelStatus.Address ??
                 (!network.ServiceRunning ? "Not connected" : network.TunnelStatus.IsAvailable ? "Waiting for tunnel" : "Status unavailable");
-            _playitIp.Text = "Playit IP: " + playitStatus;
+            if (network.Crossplay)
+            {
+                var bedrockStatus = network.BedrockTunnelStatus.Address ??
+                    (!network.ServiceRunning ? "Not connected" : network.BedrockTunnelStatus.IsAvailable ? "Waiting for tunnel" : "Status unavailable");
+                _playitIp.Text = "Playit Java IP: " + playitStatus + "  ·  Bedrock IP: " + bedrockStatus;
+            }
+            else
+            {
+                _playitIp.Text = "Playit IP: " + playitStatus;
+            }
         }
         catch
         {
@@ -1422,6 +1436,37 @@ public sealed class MainForm : Form
                 _playitIp.Text = "Playit IP: Status unavailable";
             }
         }
+    }
+
+    private static int GetBedrockCrossplayPort(string directory)
+    {
+        var path = Path.Combine(directory, "plugins", "Geyser-Spigot", "config.yml");
+        if (!File.Exists(path))
+            path = Path.Combine(directory, "config", "Geyser-Fabric", "config.yml");
+        if (File.Exists(path))
+        {
+            try
+            {
+                var inBedrockSection = false;
+                foreach (var line in File.ReadLines(path))
+                {
+                    if (line.Trim().Equals("bedrock:", StringComparison.Ordinal))
+                    {
+                        inBedrockSection = true;
+                        continue;
+                    }
+                    if (inBedrockSection && line.Length > 0 && !char.IsWhiteSpace(line[0]))
+                        break;
+                    if (inBedrockSection && line.TrimStart().StartsWith("port:", StringComparison.Ordinal) &&
+                        int.TryParse(line[(line.IndexOf(':') + 1)..].Trim(), out var port) && port is > 0 and <= 65535)
+                        return port;
+                }
+            }
+            catch
+            {
+            }
+        }
+        return 19132;
     }
 
     private void CopyNetworkValue(string label, string prefix, string displayName)
