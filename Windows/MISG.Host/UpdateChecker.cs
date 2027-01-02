@@ -37,7 +37,7 @@ internal static class UpdateChecker
         _checking = true;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases?per_page=20");
             if (!string.IsNullOrWhiteSpace(_etag) &&
                 System.Net.Http.Headers.EntityTagHeaderValue.TryParse(_etag, out var entityTag))
                 request.Headers.IfNoneMatch.Add(entityTag);
@@ -60,23 +60,33 @@ internal static class UpdateChecker
                 _etag = response.Headers.ETag.ToString();
             ScheduleNextCheck(TimeSpan.FromHours(24));
 
-            using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var root = release.RootElement;
-            if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())
+            using var releases = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = releases.RootElement;
+            if (root.ValueKind != JsonValueKind.Array)
+                return;
+            var latest = root.EnumerateArray().FirstOrDefault(item =>
+                !item.GetProperty("draft").GetBoolean() &&
+                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == PackageName) &&
+                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == "SHA256SUMS.txt"));
+            if (latest.ValueKind == JsonValueKind.Undefined)
                 return;
 
-            var tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
-            if (!TryParseVersion(tag, out var remoteVersion))
+            var tag = latest.GetProperty("tag_name").GetString() ?? string.Empty;
+            if (!TryParseVersion(tag, out var remoteVersion, out var remotePrerelease))
                 return;
 
-            var localVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0, 0);
-            if (remoteVersion <= NormalizeVersion(localVersion) || tag == _lastPromptedVersion)
+            var assembly = Assembly.GetExecutingAssembly();
+            var localTag = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?.Split('+', 2)[0] ?? assembly.GetName().Version?.ToString() ?? "0.0.0";
+            if (!TryParseVersion(localTag, out var localVersion, out var localPrerelease) ||
+                CompareVersions(remoteVersion, remotePrerelease, localVersion, localPrerelease) <= 0 ||
+                tag == _lastPromptedVersion)
                 return;
 
             _lastPromptedVersion = tag;
             using var prompt = new UpdatePromptForm(tag);
             if (prompt.ShowDialog() == DialogResult.OK)
-                await DownloadAndLaunchAsync(root);
+                await DownloadAndLaunchAsync(latest);
         }
         catch
         {
@@ -223,18 +233,24 @@ internal static class UpdateChecker
         return uri.ToString();
     }
 
-    private static bool TryParseVersion(string tag, out Version version)
+    private static bool TryParseVersion(string tag, out Version version, out int prerelease)
     {
         version = new Version(0, 0, 0, 0);
-        var value = tag.Trim();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(value, @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$"))
+        prerelease = -1;
+        var match = System.Text.RegularExpressions.Regex.Match(tag.Trim(), @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-dev(?<dev>\d*))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!match.Success)
             return false;
-        return Version.TryParse(value.TrimStart('v', 'V'), out version);
+        if (!Version.TryParse($"{match.Groups[1].Value}.{match.Groups[2].Value}.{match.Groups[3].Value}", out version))
+            return false;
+        if (match.Groups["dev"].Success)
+            prerelease = int.TryParse(match.Groups["dev"].Value, out var devNumber) && devNumber > 0 ? devNumber : 1;
+        return true;
     }
 
-    private static Version NormalizeVersion(Version version)
+    private static int CompareVersions(Version left, int leftPrerelease, Version right, int rightPrerelease)
     {
-        return new Version(version.Major, Math.Max(0, version.Minor), Math.Max(0, version.Build), Math.Max(0, version.Revision));
+        var baseComparison = left.CompareTo(right);
+        return baseComparison != 0 ? baseComparison : leftPrerelease.CompareTo(rightPrerelease);
     }
 
     private static HttpClient CreateClient()
