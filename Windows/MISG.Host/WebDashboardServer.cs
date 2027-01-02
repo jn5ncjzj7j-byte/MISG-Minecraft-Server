@@ -74,7 +74,7 @@ internal sealed class WebDashboardServer : IAsyncDisposable
             LoginRequest? request;
             try
             {
-                request = await JsonSerializer.DeserializeAsync<LoginRequest>(context.Request.Body);
+                request = await JsonSerializer.DeserializeAsync<LoginRequest>(context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             }
             catch (JsonException)
             {
@@ -148,7 +148,7 @@ internal sealed class WebDashboardServer : IAsyncDisposable
             CommandRequest? request;
             try
             {
-                request = await JsonSerializer.DeserializeAsync<CommandRequest>(context.Request.Body);
+                request = await JsonSerializer.DeserializeAsync<CommandRequest>(context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             }
             catch (JsonException)
             {
