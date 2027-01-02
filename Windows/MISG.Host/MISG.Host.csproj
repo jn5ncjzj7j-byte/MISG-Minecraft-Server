@@ -9,7 +9,7 @@
     <RootNamespace>MISG.Host</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
-    <Version>0.4.10-dev2</Version>
+    <Version>0.4.10-dev3</Version>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
