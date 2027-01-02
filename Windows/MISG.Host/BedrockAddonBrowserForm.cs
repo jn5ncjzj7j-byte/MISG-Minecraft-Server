@@ -392,14 +392,44 @@ public sealed class BedrockAddonBrowserForm : Form
                         dependencyVersion.ValueKind == JsonValueKind.Array)
                     {
                         var dependencyValues = dependencyVersion.EnumerateArray().Select(value => value.GetInt32()).ToArray();
-                        if (dependencyValues.Length == 3)
-                            AddWorldPackReference(worldDirectory, packType, dependencyGuid, dependencyValues);
+                        var dependencyType = FindInstalledPackType(dependencyGuid);
+                        if (dependencyValues.Length == 3 && dependencyType is not null)
+                            AddWorldPackReference(worldDirectory, dependencyType, dependencyGuid, dependencyValues);
                     }
                 }
             }
             installed++;
         }
         return installed;
+    }
+
+    private string? FindInstalledPackType(Guid id)
+    {
+        foreach (var candidate in new[]
+        {
+            (Path.Combine(_serverDirectory, "behavior_packs"), "behavior"),
+            (Path.Combine(_serverDirectory, "resource_packs"), "resource")
+        })
+        {
+            if (!Directory.Exists(candidate.Item1))
+                continue;
+            foreach (var manifestPath in Directory.EnumerateFiles(candidate.Item1, "manifest.json", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+                    var root = document.RootElement;
+                    if (root.TryGetProperty("header", out var header) &&
+                        header.TryGetProperty("uuid", out var uuid) &&
+                        Guid.TryParse(uuid.GetString(), out var found) && found == id)
+                        return candidate.Item2;
+                }
+                catch
+                {
+                }
+            }
+        }
+        return null;
     }
 
     private static void AddWorldPackReference(string worldDirectory, string packType, Guid id, int[] version)
