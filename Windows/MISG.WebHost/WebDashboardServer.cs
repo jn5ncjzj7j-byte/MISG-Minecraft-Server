@@ -215,6 +215,43 @@ internal sealed class WebDashboardServer : IAsyncDisposable
                 await context.Response.WriteAsJsonAsync(new { error = ex.Message });
             }
         });
+        _app.MapGet("/api/update", async context =>
+        {
+            if (!IsAuthenticated(context)) { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+            try
+            {
+                using var client = new HttpClient();
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("MISG-WebHost/1.0");
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+                using var response = await client.GetAsync("https://api.github.com/repos/jn5ncjzj7j-byte/MISG-Minecraft-Server/releases?per_page=10");
+                response.EnsureSuccessStatusCode();
+                using var releases = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                var release = releases.RootElement.EnumerateArray().FirstOrDefault(item =>
+                    !item.GetProperty("draft").GetBoolean() &&
+                    item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == "MISG-Windows-Setup.exe"));
+                if (release.ValueKind == JsonValueKind.Undefined)
+                {
+                    await context.Response.WriteAsJsonAsync(new { available = false, message = "No published Windows setup release was found." });
+                    return;
+                }
+                var url = release.GetProperty("html_url").GetString() ?? "";
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Host != "github.com" || uri.Scheme != Uri.UriSchemeHttps)
+                    throw new InvalidDataException("GitHub returned an invalid release URL.");
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    available = true,
+                    version = release.GetProperty("tag_name").GetString(),
+                    name = release.GetProperty("name").GetString(),
+                    prerelease = release.GetProperty("prerelease").GetBoolean(),
+                    url
+                });
+            }
+            catch (Exception ex)
+            {
+                context.Response.StatusCode = StatusCodes.Status502BadGateway;
+                await context.Response.WriteAsJsonAsync(new { error = "Could not check GitHub releases: " + ex.Message });
+            }
+        });
         _app.MapPost("/api/shutdown", async context =>
         {
             if (!IsAuthenticated(context)) { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
@@ -356,7 +393,7 @@ button,input{font:inherit}button{cursor:pointer;border:0;color:inherit}button:di
 </section>
 <section class="page" id="page-settings">
 <div class="page-head"><div><div class="eyebrow">CONTROL PANEL</div><h2>Settings</h2><div class="sub">Web dashboard session and host controls.</div></div></div>
-<div class="panel"><div class="panel-head"><h3>Web Host</h3><span class="badge on">ONLINE</span></div><div class="setting-row"><div><b>Connection security</b><p>PIN login with a local-network access restriction.</p></div><span class="badge on">Protected</span></div><div class="setting-row"><div><b>Session</b><p>Access expires after 12 hours or when the Web Host closes.</p></div><span class="sub">Active</span></div><div class="setting-row"><div><b>Stop Web Host</b><p>Stops the dashboard and closes the Web Host application on the USB host PC.</p></div><button class="btn btn-danger" id="shutdown">Stop host</button></div></div>
+<div class="panel"><div class="panel-head"><h3>Web Host</h3><span class="badge on">ONLINE</span></div><div class="setting-row"><div><b>Connection security</b><p>PIN login with a local-network access restriction.</p></div><span class="badge on">Protected</span></div><div class="setting-row"><div><b>Session</b><p>Login stays active until the Web Host application closes.</p></div><span class="sub">Active</span></div><div class="setting-row"><div><b>Software updates</b><p id="updateStatus">Check GitHub for the latest Windows release.</p><a id="releaseLink" class="btn btn-quiet" href="https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/releases" target="_blank" rel="noopener" hidden>Open release</a></div><button class="btn btn-primary" id="checkUpdates">Check updates</button></div><div class="setting-row"><div><b>Stop Web Host</b><p>Stops the dashboard and closes the Web Host application on the USB host PC.</p></div><button class="btn btn-danger" id="shutdown">Stop host</button></div></div>
 <div class="panel"><b style="font-size:12px">Network safety</b><p class="sub">This dashboard uses HTTP. Only use it on a trusted private LAN. Do not expose the Web Host port to the public internet.</p></div>
 </section>
 </main>
@@ -375,11 +412,12 @@ async function refresh(){try{servers=await api('/api/servers');if(selectedId&&!s
 async function serverAction(server,action){try{notify((action==='start'?'Starting ':'Stopping ')+server.name+'...');await api('/api/servers/'+encodeURIComponent(server.id)+'/'+action,{method:'POST'});await refresh();notify(server.name+' '+(action==='start'?'started':'stopped'))}catch(error){notify(error.message)}}
 async function loadConsole(){const server=servers.find(s=>s.id===selectedId);if(!server)return;try{const data=await api('/api/servers/'+encodeURIComponent(server.id)+'/console');const output=$('consoleOutput');const text=(data.lines||[]).join('\n');if(output.textContent!==text){output.textContent=text||'Waiting for server output...';output.scrollTop=output.scrollHeight}}catch(error){notify(error.message)}}
 async function createBackup(server){if(!confirm('Create a world backup for '+server.name+'?'))return;try{notify('Creating world backup...');const result=await api('/api/servers/'+encodeURIComponent(server.id)+'/backup',{method:'POST'});notify('Backup created: '+result.backup)}catch(error){notify(error.message)}}
-function renderConsole(){const list=$('consoleServers');list.replaceChildren();servers.forEach(server=>{const button=document.createElement('button');button.className='console-choice'+(server.id===selectedId?' selected':'');const name=document.createElement('b');name.textContent=server.name;const state=document.createElement('small');state.textContent=server.running?'RUNNING':'OFFLINE';button.append(name,state);button.addEventListener('click',()=>{selectedId=server.id;renderConsole();loadConsole()});list.append(button)});const selected=servers.find(s=>s.id===selectedId);$('consoleTitle').textContent=selected?selected.name+' console':'Console command';$('consoleStatus').textContent=selected?(selected.running?'RUNNING':'OFFLINE'):'NOT SELECTED';$('consoleStatus').className='badge '+(selected&&selected.running?'on':'off');$('commandInput').disabled=!selected||!selected.running;$('sendCommand').disabled=!selected||!selected.running;$('consoleHint').textContent=selected?(selected.running?'Live output and command input for '+selected.name+'.':'Start this server before sending commands.'):'Select a server from the list to view its console.'}
+function renderConsole(){const list=$('consoleServers');list.replaceChildren();servers.forEach(server=>{const button=document.createElement('button');button.className='console-choice'+(server.id===selectedId?' selected':'');const name=document.createElement('b');name.textContent=server.name;const state=document.createElement('small');state.textContent=server.running?'RUNNING':'OFFLINE';button.append(name,state);button.addEventListener('click',()=>{selectedId=server.id;renderConsole();loadConsole();if(consolePoll)clearInterval(consolePoll);consolePoll=setInterval(loadConsole,1500)});list.append(button)});const selected=servers.find(s=>s.id===selectedId);$('consoleTitle').textContent=selected?selected.name+' console':'Console command';$('consoleStatus').textContent=selected?(selected.running?'RUNNING':'OFFLINE'):'NOT SELECTED';$('consoleStatus').className='badge '+(selected&&selected.running?'on':'off');$('commandInput').disabled=!selected||!selected.running;$('sendCommand').disabled=!selected||!selected.running;$('consoleHint').textContent=selected?(selected.running?'Live output and command input for '+selected.name+'.':'Start this server before sending commands.'):'Select a server from the list to view its console.'}
 async function login(){try{await api('/api/login',{method:'POST',body:JSON.stringify({pin:$('pin').value})});$('loginView').hidden=true;$('appView').hidden=false;await refresh()}catch(error){$('loginError').textContent=error.message}}
+async function checkUpdates(){const button=$('checkUpdates');button.disabled=true;$('updateStatus').textContent='Checking GitHub releases...';$('releaseLink').hidden=true;try{const result=await api('/api/update');if(!result.available){$('updateStatus').textContent=result.message;return}$('updateStatus').textContent='Latest published release: '+result.version+(result.prerelease?' (pre-release)':'')+'. Open the release page to download the installer.';$('releaseLink').href=result.url;$('releaseLink').hidden=false;notify('Release information loaded')}catch(error){$('updateStatus').textContent=error.message;notify(error.message)}finally{button.disabled=false}}
 function logout(){$('appView').hidden=true;$('loginView').hidden=false;$('pin').value=''}
 async function shutdown(){if(confirm('Stop the MISG Web Host on the USB host PC?')){try{await api('/api/shutdown',{method:'POST'});$('appView').hidden=true;$('loginView').hidden=false;$('loginError').textContent='Web Host stopped. You can close this page.'}catch(error){notify(error.message)}}}
-$('connect').addEventListener('click',login);$('pin').addEventListener('keydown',event=>{if(event.key==='Enter')login()});$('refresh').addEventListener('click',refresh);$('serverSearch').addEventListener('input',render);$('shutdown').addEventListener('click',shutdown);$('commandForm').addEventListener('submit',async event=>{event.preventDefault();const server=servers.find(s=>s.id===selectedId);const input=$('commandInput');if(!server||!input.value.trim())return;try{await api('/api/servers/'+encodeURIComponent(server.id)+'/command',{method:'POST',body:JSON.stringify({command:input.value.trim()})});notify('Command sent');input.value=''}catch(error){notify(error.message)}});setInterval(()=>{if(!$('appView').hidden)refresh()},10000);
+$('connect').addEventListener('click',login);$('pin').addEventListener('keydown',event=>{if(event.key==='Enter')login()});$('refresh').addEventListener('click',refresh);$('serverSearch').addEventListener('input',render);$('shutdown').addEventListener('click',shutdown);$('checkUpdates').addEventListener('click',checkUpdates);$('commandForm').addEventListener('submit',async event=>{event.preventDefault();const server=servers.find(s=>s.id===selectedId);const input=$('commandInput');if(!server||!input.value.trim())return;try{await api('/api/servers/'+encodeURIComponent(server.id)+'/command',{method:'POST',body:JSON.stringify({command:input.value.trim()})});notify('Command sent');input.value=''}catch(error){notify(error.message)}});setInterval(()=>{if(!$('appView').hidden)refresh()},10000);
 </script>
 </body>
 </html>
