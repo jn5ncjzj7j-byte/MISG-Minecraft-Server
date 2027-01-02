@@ -340,4 +340,3 @@ $('connect').addEventListener('click',login);$('pin').addEventListener('keydown'
 </html>
 """;
 }
-}
