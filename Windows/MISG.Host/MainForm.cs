@@ -100,6 +100,7 @@ public sealed class MainForm : Form
                     var addresses = NetworkStatusService.GetLocalAddress();
                     AppendConsole("Web Only dashboard: http://" + (addresses ?? "127.0.0.1") + ":" + _webServer.Port);
                     AppendConsole("Web dashboard access PIN: " + _webServer.GetPin());
+                    Process.Start(new ProcessStartInfo("http://127.0.0.1:" + _webServer.Port) { UseShellExecute = true });
                     Hide();
                 }
                 catch (Exception ex)
