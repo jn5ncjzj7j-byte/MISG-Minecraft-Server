@@ -24,6 +24,7 @@ public sealed class BedrockAddonBrowserForm : Form
     private readonly ProgressBar _progress = new();
     private int _page = 1;
     private bool _loading;
+    private bool _hasNextPage;
 
     public BedrockAddonBrowserForm(ServerProfile profile, string serverDirectory)
     {
@@ -197,7 +198,8 @@ public sealed class BedrockAddonBrowserForm : Form
             _results.EndUpdate();
             _pageLabel.Text = $"MCPEDL page {_page} · {results.Count} results";
             _previous.Enabled = _page > 1;
-            _next.Enabled = document.QuerySelector("a.next") is not null;
+            _hasNextPage = document.QuerySelector("a.next") is not null;
+            _next.Enabled = _hasNextPage;
             _downloads.Items.Clear();
             _details.Text = results.Count == 0 ? "No results found. Try another search." : "Select an add-on to view available download files.";
             _status.Text = "Search complete.";
@@ -290,6 +292,7 @@ public sealed class BedrockAddonBrowserForm : Form
         {
             foreach (var item in selected)
             {
+                var installedBeforeThisFile = installed;
                 try
                 {
                     SetBusy(true, "Resolving " + item.Name);
@@ -321,7 +324,7 @@ public sealed class BedrockAddonBrowserForm : Form
                     Directory.CreateDirectory(extracted);
                     ExtractArchiveSafely(archivePath, extracted);
                     installed += InstallPackFolders(extracted);
-                    if (installed == 0)
+                    if (installed == installedBeforeThisFile)
                         throw new InvalidDataException("No valid Bedrock manifest.json was found in this download.");
                 }
                 catch (Exception ex)
@@ -475,7 +478,7 @@ public sealed class BedrockAddonBrowserForm : Form
         _searchButton.Enabled = !busy;
         _search.Enabled = !busy;
         _previous.Enabled = !busy && _page > 1;
-        _next.Enabled = !busy && _next.Enabled;
+        _next.Enabled = !busy && _hasNextPage;
         _results.Enabled = !busy;
         _downloads.Enabled = !busy;
         _status.Text = status;
