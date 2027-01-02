@@ -67,6 +67,19 @@ internal sealed class WebDashboardServer : IAsyncDisposable
 
     private static int FindAvailablePort(int previousPort)
     {
+        if (previousPort is >= 1024 and <= 65535)
+        {
+            try
+            {
+                using var previousListener = new TcpListener(IPAddress.Any, previousPort);
+                previousListener.Start();
+                return previousPort;
+            }
+            catch (SocketException)
+            {
+            }
+        }
+
         for (var attempt = 0; attempt < 32; attempt++)
         {
             using var listener = new TcpListener(IPAddress.Any, 0);
@@ -75,7 +88,7 @@ internal sealed class WebDashboardServer : IAsyncDisposable
             if (port != previousPort)
                 return port;
         }
-        throw new InvalidOperationException("A new Web Dashboard port could not be selected.");
+        throw new InvalidOperationException("A Web Dashboard port could not be selected.");
     }
 
     private void MapRoutes()
@@ -124,15 +137,14 @@ internal sealed class WebDashboardServer : IAsyncDisposable
                 return;
             }
             _loginAttempts.TryRemove(key, out _);
-            var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            _sessions[token] = now.AddHours(12);
+                var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            _sessions[token] = DateTime.MaxValue;
             context.Response.Cookies.Append(SessionCookie, token, new CookieOptions
             {
                 HttpOnly = true,
                 SameSite = SameSiteMode.Strict,
                 Secure = context.Request.IsHttps,
-                Path = "/",
-                Expires = DateTimeOffset.UtcNow.AddHours(12)
+                Path = "/"
             });
             await context.Response.WriteAsJsonAsync(new { success = true });
         });
@@ -246,10 +258,7 @@ internal sealed class WebDashboardServer : IAsyncDisposable
     {
         if (!context.Request.Cookies.TryGetValue(SessionCookie, out var token) || !_sessions.TryGetValue(token, out var expiry))
             return false;
-        if (expiry > DateTime.UtcNow)
-            return true;
-        _sessions.TryRemove(token, out _);
-        return false;
+        return expiry == DateTime.MaxValue;
     }
 
     private static bool IsPrivateIpv4(IPAddress address)
