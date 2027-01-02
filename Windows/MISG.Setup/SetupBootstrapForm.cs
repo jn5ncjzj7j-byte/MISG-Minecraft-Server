@@ -128,10 +128,18 @@ internal sealed class SetupBootstrapForm : Form
             var extract = Path.Combine(work, "package");
 
             SetProgress(3, "Connecting to the official MISG release...");
-            using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
+            using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases?per_page=20");
             await EnsureSuccessAsync(response, "GitHub release lookup");
-            using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var assets = release.RootElement.GetProperty("assets").EnumerateArray().ToList();
+            using var releases = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (releases.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("GitHub did not return a valid release list.");
+            var release = releases.RootElement.EnumerateArray().FirstOrDefault(item =>
+                !item.GetProperty("draft").GetBoolean() &&
+                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == PackageName) &&
+                item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == "SHA256SUMS.txt"));
+            if (release.ValueKind == JsonValueKind.Undefined)
+                throw new InvalidDataException("No published MISG release package was found. Publish a versioned release first.");
+            var assets = release.GetProperty("assets").EnumerateArray().ToList();
             var package = assets.FirstOrDefault(item => item.GetProperty("name").GetString() == PackageName);
             var checksums = assets.FirstOrDefault(item => item.GetProperty("name").GetString() == "SHA256SUMS.txt");
             if (package.ValueKind == JsonValueKind.Undefined || checksums.ValueKind == JsonValueKind.Undefined)
