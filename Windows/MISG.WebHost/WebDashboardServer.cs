@@ -228,7 +228,7 @@ internal sealed class WebDashboardServer : IAsyncDisposable
                 using var releases = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
                 var release = releases.RootElement.EnumerateArray().FirstOrDefault(item =>
                     !item.GetProperty("draft").GetBoolean() &&
-                    item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == "MISG-Windows-Setup.exe"));
+                    item.GetProperty("assets").EnumerateArray().Any(asset => asset.GetProperty("name").GetString() == "MISG.Setup.exe"));
                 if (release.ValueKind == JsonValueKind.Undefined)
                 {
                     await context.Response.WriteAsJsonAsync(new { available = false, message = "No published Windows setup release was found." });
