@@ -2,7 +2,7 @@
 
 ## Development & Fix Progress
 
-**Current development build:** `v0.4.10-dev` · [Combined pull request #21](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/21)
+**Current development build:** `v0.4.10-dev2` · [Dev2 release preparation](https://github.com/jn5ncjzj7j-byte/MISG-Minecraft-Server/pull/23)
 
 | Issue group | Reported problem / change | Implementation | Windows verification | Status |
 |---|---|---:|---:|---|
@@ -12,7 +12,7 @@
 | New issue | Bedrock add-on search showed duplicate entries and looked too much like the Java mod browser | 100% | Pending | De-duplication and Bedrock-specific UI included in PR #20 |
 | New issue | Use a compatible unstable server build only when no stable build exists, with a warning and confirmation first | 100% | Pending | Stable-first fallback and confirmation included in PR #20 |
 | CI | Windows Host, Agent, Setup, and package build | 100% | Passed | GitHub Actions run #367 |
-| Bootstrap Setup update flow | Download latest published package, verify SHA-256, and install/repair the selected MISG folder | 100% | Pending | Source implemented; published-release and Windows update flow still need verification |\n| System tray icon | Show the MISG logo while the Host is running and allow opening or exiting from the tray menu | 100% | Pending | Tray icon is now made visible during normal app launch |\n| Web Only installer mode | Offer a browser-only management installation without the full desktop dashboard | 0% | Not tested | Planned; not implemented yet |\n| LAN Web Host | Serve the management UI to other devices on the same LAN with PIN protection and an automatically selected free port | 0% | Not tested | Planned; not implemented yet |\n| Release | Publish `v0.4.10-dev` | 0% | Not applicable | Release not published |
+| Bootstrap Setup update flow | Download latest published stable or development package, verify SHA-256, and install/repair the selected MISG folder | 100% | Pending | Source implemented; published-release and Windows update flow still need verification |\n| System tray icon | Show the MISG logo while the Host is running and allow opening or exiting from the tray menu | 100% | Pending | Tray icon is made visible during normal app launch; runtime test pending |\n| Web Only installer mode | Offer a browser-only management installation without the full desktop dashboard | 0% | Not tested | Planned; not implemented yet |\n| LAN Web Host | Serve the management UI to other devices on the same LAN with PIN protection and an automatically selected free port | 0% | Not tested | Planned; not implemented yet |\n| Dev2 release | Publish `v0.4.10-dev2` as a GitHub prerelease with Setup, package and SHA-256 assets | 0% | Not applicable | Workflow prepared; tag push and release verification pending |
 
 **How progress is counted:** Implementation is the percentage of the requested code change completed, not a runtime test score. Windows verification remains **Pending** until the behavior is tested on a real Windows PC. CI passing confirms the automated build/package workflow only; it does not prove runtime behavior.
 
