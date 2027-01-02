@@ -236,7 +236,7 @@ internal static class UpdateChecker
     private static bool TryParseVersion(string tag, out Version version, out int prerelease)
     {
         version = new Version(0, 0, 0, 0);
-        prerelease = -1;
+        prerelease = int.MaxValue;
         var match = System.Text.RegularExpressions.Regex.Match(tag.Trim(), @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-dev(?<dev>\d*))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         if (!match.Success)
             return false;
