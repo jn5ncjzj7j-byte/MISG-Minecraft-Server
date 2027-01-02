@@ -46,7 +46,7 @@ public static class MinecraftServerDownloader
         return JavaRuntimeManager.GetRequiredMajor(version);
     }
 
-    public static async Task<string> DownloadAsync(string version, string software, string destination, Action<string>? progress = null, CancellationToken cancellationToken = default)
+    public static async Task<string> DownloadAsync(string version, string software, string destination, Action<string>? progress = null, CancellationToken cancellationToken = default, Action<int>? percentProgress = null)
     {
         var release = await FindReleaseAsync(version, cancellationToken);
         using var metadataResponse = await Client.GetAsync(release.Url, cancellationToken);
@@ -102,7 +102,7 @@ public static class MinecraftServerDownloader
                         ? $"Downloading {software} for Minecraft {version}..."
                         : $"Retrying {software} download (attempt {attempt} of {maxAttempts})...");
 
-                    await ResumableHttpDownloader.DownloadAsync(Client, downloadUrl, temporary, progress, cancellationToken);
+                    await ResumableHttpDownloader.DownloadAsync(Client, downloadUrl, temporary, progress, cancellationToken, percentProgress);
                     var contentType = "downloaded";
 
                     var fileInfo = new FileInfo(temporary);
