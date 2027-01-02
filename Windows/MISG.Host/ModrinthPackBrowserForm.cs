@@ -188,6 +188,53 @@ public sealed class ModrinthPackBrowserForm : Form
         root.Controls.Add(bottom, 0, 3);
     }
 
+    private void DrawProject(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= _results.Items.Count) return;
+        var project = (PackProject)_results.Items[e.Index]!;
+        using var background = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Color.FromArgb(55, 62, 88) : _surface);
+        e.Graphics.FillRectangle(background, e.Bounds);
+        var iconRect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 8, 64, 64);
+        using var placeholder = new SolidBrush(Color.FromArgb(48, 56, 75));
+        e.Graphics.FillRectangle(placeholder, iconRect);
+        if (_icons.TryGetValue(project.Id, out var icon)) e.Graphics.DrawImage(icon, iconRect);
+        else { RequestIcon(project); using var brush = new SolidBrush(Color.White); using var font = new Font("Segoe UI", 21, FontStyle.Bold); e.Graphics.DrawString(project.Title.Length == 0 ? "?" : project.Title[..1].ToUpperInvariant(), font, brush, iconRect.X + 18, iconRect.Y + 12); }
+        using var titleFont = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        using var bodyFont = new Font("Segoe UI", 8.5f);
+        using var titleBrush = new SolidBrush(Color.White);
+        using var bodyBrush = new SolidBrush(_muted);
+        e.Graphics.DrawString(project.Title, titleFont, titleBrush, e.Bounds.X + 82, e.Bounds.Y + 10);
+        var description = project.Description.Length > 120 ? project.Description[..117] + "..." : project.Description;
+        e.Graphics.DrawString(description, bodyFont, bodyBrush, new RectangleF(e.Bounds.X + 82, e.Bounds.Y + 34, e.Bounds.Width - 92, 28));
+        e.Graphics.DrawString(project.Downloads.ToString("N0") + " downloads", bodyFont, bodyBrush, e.Bounds.X + 82, e.Bounds.Y + 64);
+        e.DrawFocusRectangle();
+    }
+
+    private async void RequestIcon(PackProject project)
+    {
+        if (string.IsNullOrWhiteSpace(project.IconUrl) || !_iconLoads.Add(project.Id)) return;
+        try {
+            if (!Uri.TryCreate(project.IconUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+            var bytes = await Client.GetByteArrayAsync(uri);
+            using var stream = new MemoryStream(bytes); using var image = Image.FromStream(stream);
+            var bitmap = new Bitmap(image, new Size(64, 64));
+            if (IsDisposed) { bitmap.Dispose(); return; }
+            _icons[project.Id] = bitmap;
+            if (_results.IsHandleCreated) _results.BeginInvoke(() => _results.Invalidate());
+        } catch { }
+    }
+
+    private void ResultsMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Right) return;
+        var index = _results.IndexFromPoint(e.Location);
+        if (index < 0 || _results.Items[index] is not PackProject project) return;
+        _results.SelectedIndex = index;
+        var kind = _datapack ? "datapack" : "resourcepack";
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Open description page", null, (_, _) => Process.Start(new ProcessStartInfo("https://modrinth.com/" + kind + "/" + Uri.EscapeDataString(project.Id)) { UseShellExecute = true }));
+        menu.Show(_results, e.Location);
+    }
     private async Task SearchAsync(bool resetPage = true)
     {
         if (resetPage)
@@ -392,7 +439,7 @@ public sealed class ModrinthPackBrowserForm : Form
             lines.Add(updated);
     }
 
-    private sealed record PackProject(string Id, string Title, string Description, long Downloads)
+    private sealed record PackProject(string Id, string Title, string Description, long Downloads, string IconUrl)
     {
         public override string ToString() => Title + " · " + Downloads.ToString("N0") + " downloads";
     }
