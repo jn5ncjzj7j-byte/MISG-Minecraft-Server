@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Drawing;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace MISG.Host;
@@ -20,6 +22,8 @@ public sealed class ModrinthPackBrowserForm : Form
     private readonly Label _status = new();
     private readonly ProgressBar _progress = new();
     private readonly List<PackProject> _projects = new();
+    private readonly Dictionary<string, Bitmap> _icons = new();
+    private readonly HashSet<string> _iconLoads = new(StringComparer.Ordinal);
     private readonly Color _surface = Color.FromArgb(24, 30, 42);
     private readonly Color _muted = Color.FromArgb(155, 166, 188);
 
@@ -38,6 +42,7 @@ public sealed class ModrinthPackBrowserForm : Form
         Font = new Font("Segoe UI", 10);
         BuildLayout();
         Shown += async (_, _) => await SearchAsync();
+        FormClosed += (_, _) => { foreach (var icon in _icons.Values) icon.Dispose(); _icons.Clear(); };
     }
 
     private static HttpClient CreateClient()
@@ -124,6 +129,11 @@ public sealed class ModrinthPackBrowserForm : Form
         _results.ForeColor = Color.White;
         _results.BorderStyle = BorderStyle.None;
         _results.Font = new Font("Segoe UI", 10);
+        _results.DrawMode = DrawMode.OwnerDrawFixed;
+        _results.ItemHeight = 82;
+        _results.IntegralHeight = false;
+        _results.DrawItem += DrawProject;
+        _results.MouseDown += ResultsMouseDown;
         _results.SelectedIndexChanged += async (_, _) => await LoadVersionsAsync();
         content.Controls.Add(_results, 0, 0);
 
@@ -211,7 +221,8 @@ public sealed class ModrinthPackBrowserForm : Form
                     hit.GetProperty("project_id").GetString() ?? "",
                     hit.GetProperty("title").GetString() ?? "Unknown",
                     hit.TryGetProperty("description", out var description) ? description.GetString() ?? "" : "",
-                    hit.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0);
+                    hit.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0,
+                    hit.TryGetProperty("icon_url", out var icon) ? icon.GetString() ?? "" : "");
                 _projects.Add(project);
                 _results.Items.Add(project);
             }
