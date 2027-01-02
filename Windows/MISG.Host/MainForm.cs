@@ -12,7 +12,8 @@ public sealed class MainForm : Form
     private readonly Label _status = new();
     private readonly Label _deviceUsage = new();
     private readonly Label _localIp = new();
-    private readonly Label _playitIp = new();
+    private readonly Label _javaPlayitIp = new();
+    private readonly Label _bedrockPlayitIp = new();
     private readonly Label _selectedName = new();
     private readonly Button _serverPropertiesButton = new();
     private readonly Button _start = new();
@@ -156,7 +157,7 @@ public sealed class MainForm : Form
 
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 24, 28, 20), RowCount = 5, ColumnCount = 1, BackColor = _background };
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));
+        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 96));
         main.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
@@ -249,25 +250,10 @@ public sealed class MainForm : Form
         localIpRow.Controls.Add(localIpContent);
         summary.Controls.Add(localIpRow);
 
-        var playitIpRow = new Panel
-        {
-            Location = new Point(18, 78),
-            Size = new Size(networkRowWidth, 27),
-            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
-        };
-        var playitIpContent = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty, Padding = Padding.Empty };
-        _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _playitIp.AutoSize = true;
-        _playitIp.Margin = new Padding(0, 0, 5, 0);
-        _playitIp.TextAlign = ContentAlignment.MiddleLeft;
-        playitIpContent.Controls.Add(_playitIp);
-        var copyPlayitIp = MakeButton("", Color.FromArgb(55, 62, 78), Color.White);
-        ConfigureCopyButton(copyPlayitIp);
-        copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
-        networkToolTip.SetToolTip(copyPlayitIp, "Copy Playit address");
-        playitIpContent.Controls.Add(copyPlayitIp);
-        playitIpRow.Controls.Add(playitIpContent);
-        summary.Controls.Add(playitIpRow);
+        var javaPlayitIpRow = CreateNetworkAddressRow(summary, networkToolTip, networkRowWidth, 78, _javaPlayitIp, "Java Playit IP: ", "Java Playit IP");
+        var bedrockPlayitIpRow = CreateNetworkAddressRow(summary, networkToolTip, networkRowWidth, 106, _bedrockPlayitIp, "Bedrock Playit IP: ", "Bedrock Playit IP");
+        summary.Controls.Add(javaPlayitIpRow);
+        summary.Controls.Add(bedrockPlayitIpRow);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
         _eula.AutoSize = true;
@@ -1312,6 +1298,29 @@ public sealed class MainForm : Form
         dialog.ShowDialog(this);
     }
 
+    private Panel CreateNetworkAddressRow(Panel summary, ToolTip toolTip, int width, int top, Label label, string prefix, string displayName)
+    {
+        var row = new Panel
+        {
+            Location = new Point(18, top),
+            Size = new Size(width, 27),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+        var content = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty, Padding = Padding.Empty };
+        label.ForeColor = Color.FromArgb(190, 200, 215);
+        label.AutoSize = true;
+        label.Margin = new Padding(0, 0, 5, 0);
+        label.TextAlign = ContentAlignment.MiddleLeft;
+        content.Controls.Add(label);
+        var copy = MakeButton("", Color.FromArgb(55, 62, 78), Color.White);
+        ConfigureCopyButton(copy);
+        copy.Click += (_, _) => CopyNetworkValue(label.Text, prefix, displayName);
+        toolTip.SetToolTip(copy, "Copy " + displayName + " address");
+        content.Controls.Add(copy);
+        row.Controls.Add(content);
+        return row;
+    }
+
     private static void ConfigureCopyButton(Button button)
     {
         button.Size = new Size(27, 24);
@@ -1370,11 +1379,13 @@ public sealed class MainForm : Form
         for (var attempt = 0; attempt < 30; attempt++)
         {
             await UpdateNetworkInformationAsync(_profiles.SelectedItem as ServerProfile);
-            var address = _playitIp.Text;
-            if (!address.EndsWith("Not connected", StringComparison.OrdinalIgnoreCase) &&
-                !address.EndsWith("Waiting for tunnel", StringComparison.OrdinalIgnoreCase) &&
-                !address.EndsWith("Status unavailable", StringComparison.OrdinalIgnoreCase) &&
-                !address.EndsWith("Checking...", StringComparison.OrdinalIgnoreCase))
+            var address = _javaPlayitIp.Text + " · " + _bedrockPlayitIp.Text;
+            if (new[] { _javaPlayitIp.Text, _bedrockPlayitIp.Text }.Any(value =>
+                !value.EndsWith("Not connected", StringComparison.OrdinalIgnoreCase) &&
+                !value.EndsWith("Waiting for tunnel", StringComparison.OrdinalIgnoreCase) &&
+                !value.EndsWith("Status unavailable", StringComparison.OrdinalIgnoreCase) &&
+                !value.EndsWith("Checking...", StringComparison.OrdinalIgnoreCase) &&
+                !value.EndsWith("Not configured", StringComparison.OrdinalIgnoreCase)))
             {
                 AppendConsole(address);
                 return;
@@ -1390,7 +1401,8 @@ public sealed class MainForm : Form
         var requestId = ++_networkRefreshGeneration;
         var profileId = profile?.Id;
         _localIp.Text = profile is null ? "Local IP: —" : "Local IP: Checking...";
-        _playitIp.Text = profile is null ? "Playit IP: —" : "Playit IP: Checking...";
+        _javaPlayitIp.Text = profile is null ? "Java Playit IP: —" : "Java Playit IP: Checking...";
+        _bedrockPlayitIp.Text = profile is null ? "Bedrock Playit IP: —" : "Bedrock Playit IP: Checking...";
         try
         {
             var directory = profile is null ? "" : _store.GetDirectory(profile);
@@ -1418,15 +1430,22 @@ public sealed class MainForm : Form
                 : "Local IP: " + network.LocalAddress + (network.Port is null ? "" : ":" + network.Port);
             var playitStatus = network.TunnelStatus.Address ??
                 (!network.ServiceRunning ? "Not connected" : network.TunnelStatus.IsAvailable ? "Waiting for tunnel" : "Status unavailable");
-            if (network.Crossplay)
+            var bedrockStatus = network.BedrockTunnelStatus.Address ??
+                (!network.ServiceRunning ? "Not connected" : network.BedrockTunnelStatus.IsAvailable ? "Waiting for tunnel" : "Status unavailable");
+            if (profile?.Edition.Equals("Java", StringComparison.OrdinalIgnoreCase) == true)
             {
-                var bedrockStatus = network.BedrockTunnelStatus.Address ??
-                    (!network.ServiceRunning ? "Not connected" : network.BedrockTunnelStatus.IsAvailable ? "Waiting for tunnel" : "Status unavailable");
-                _playitIp.Text = "Playit Java IP: " + playitStatus + "  ·  Bedrock IP: " + bedrockStatus;
+                _javaPlayitIp.Text = "Java Playit IP: " + playitStatus;
+                _bedrockPlayitIp.Text = "Bedrock Playit IP: " + (network.Crossplay ? bedrockStatus : "Not configured");
+            }
+            else if (profile?.Edition.Equals("Bedrock", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                _javaPlayitIp.Text = "Java Playit IP: Not configured";
+                _bedrockPlayitIp.Text = "Bedrock Playit IP: " + playitStatus;
             }
             else
             {
-                _playitIp.Text = "Playit IP: " + playitStatus;
+                _javaPlayitIp.Text = "Java Playit IP: —";
+                _bedrockPlayitIp.Text = "Bedrock Playit IP: —";
             }
         }
         catch
@@ -1434,7 +1453,8 @@ public sealed class MainForm : Form
             if (!IsDisposed && requestId == _networkRefreshGeneration && (_profiles.SelectedItem as ServerProfile)?.Id == profileId)
             {
                 _localIp.Text = "Local IP: unavailable";
-                _playitIp.Text = "Playit IP: Status unavailable";
+                _javaPlayitIp.Text = "Java Playit IP: Status unavailable";
+                _bedrockPlayitIp.Text = "Bedrock Playit IP: Status unavailable";
             }
         }
     }
@@ -1488,7 +1508,11 @@ public sealed class MainForm : Form
         if (string.IsNullOrWhiteSpace(value) ||
             value.Equals("unavailable", StringComparison.OrdinalIgnoreCase) ||
             value.Equals("Waiting for tunnel", StringComparison.OrdinalIgnoreCase) ||
-            value.Equals("Not connected", StringComparison.OrdinalIgnoreCase))
+            value.Equals("Not connected", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Not configured", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Status unavailable", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("Checking...", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("—", StringComparison.OrdinalIgnoreCase))
         {
             MessageBox.Show(this, displayName + " is not available yet.", "Nothing to copy", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
