@@ -20,6 +20,7 @@ Server features currently present in the source:
 - Server profile management, console commands, start/stop, and software switching.
 - Modrinth project search, mod/plugin installation, and update checks for tracked add-ons, with previous/next result pages and support for WebP project icons.
 - Modrinth resource-pack and datapack browsers include previous/next result pages.
+- Bedrock add-on and resource-pack browser with MCPEDL search, multi-file selection, `.mcaddon`/`.mcpack` archive installation, manifest/dependency activation, and safe archive extraction.
 - Modrinth API browsers for resource packs and datapacks; resource packs apply their CDN URL and SHA-1 to `server.properties`, while datapacks install into the selected world's `datapacks` folder.
 - Searchable `server.properties` editor with true/false dropdowns, numeric/text editing, and `white-list=false` as the default when unset.
 - Manual world backup, restore, ZIP import/export, and backup retention.
@@ -153,7 +154,7 @@ dotnet publish Windows/MISG.Setup/MISG.Setup.csproj -c Release -r win-x64 --self
 <details>
 <summary>Roadmap</summary>
 
-**Version 1 implementation roadmap: 100% (29 of 29 scoped implementation milestones have source-code implementations).**
+**Version 1 implementation roadmap: 100% (30 of 30 scoped implementation milestones have source-code implementations).**
 
 This percentage covers the agreed Windows v1 feature scope only. It is not a test-pass rate or a release-readiness score. Windows runtime and portability checks remain separate release-verification work. Secure remote management is deferred to a later version.
 
@@ -186,6 +187,7 @@ This percentage covers the agreed Windows v1 feature scope only. It is not a tes
 - [x] Windows CI build, publish, artifact packaging, and tag-triggered release workflow
 - [x] Separate English and Thai documentation with collapsible sections
 - [x] Resume interrupted server/package downloads where the source supports HTTP range requests
+- [x] Bedrock MCPEDL add-on/resource-pack browser, multi-select downloads, safe pack installation, and world activation
 **Release verification and later-version work (not counted as v1 implementation milestones):**
 
 - [ ] Complete hands-on Windows tests for install, server creation, startup, software switching, backups, Playit, and automation
