@@ -14,6 +14,7 @@ public sealed class MainForm : Form
     private readonly Label _localIp = new();
     private readonly Label _playitIp = new();
     private readonly Label _selectedName = new();
+    private readonly Button _serverPropertiesButton = new();
     private readonly Button _start = new();
     private readonly Button _restart = new();
     private bool _serverActionInProgress;
@@ -114,7 +115,6 @@ public sealed class MainForm : Form
             sidebar.Controls.Add(logo);
         }
         sidebar.Controls.Add(new Label { Text = "MISG", Font = new Font("Segoe UI", 23, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(85, 19) });
-        sidebar.Controls.Add(new Label { Text = "MINECRAFT SERVER MANAGER", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(88, 55) });
 
         var add = MakeButton("+  Add server", _accent, Color.White);
         add.Location = new Point(18, 112);
@@ -141,14 +141,9 @@ public sealed class MainForm : Form
         _settingsButton.FlatAppearance.BorderSize = 0;
         _settingsButton.Click += (_, _) => OpenAutomationSettings();
         sidebar.Controls.Add(_settingsButton);
-        var about = MakeButton("ⓘ  About MISG", Color.FromArgb(55, 62, 78), Color.White);
-        about.Location = new Point(18, 294);
-        about.Size = new Size(205, 36);
-        about.Click += (_, _) => MessageBox.Show(this, "MISG Minecraft Server Manager\n\nCreate and manage Minecraft Java, Bedrock, and crossplay servers. Choose any storage location, including a folder on this PC, an external drive, or a USB drive.\n\nWindows edition · Portable storage · Server management", "About MISG", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        sidebar.Controls.Add(about);
-        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 338) });
+        sidebar.Controls.Add(new Label { Text = "YOUR SERVERS", ForeColor = Color.FromArgb(150, 160, 180), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(20, 302) });
 
-        _profiles.Location = new Point(15, 364);
+        _profiles.Location = new Point(15, 328);
         _profiles.Size = new Size(215, 176);
         _profiles.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _profiles.BackColor = _panel;
@@ -158,7 +153,6 @@ public sealed class MainForm : Form
         _profiles.DisplayMember = "Name";
         _profiles.SelectedIndexChanged += (_, _) => UpdateSelection();
         sidebar.Controls.Add(_profiles);
-        sidebar.Controls.Add(new Label { Text = "STORAGE MODE\nServer files stay in your selected folder or USB drive", ForeColor = Color.FromArgb(155, 165, 185), AutoSize = true, Location = new Point(18, 570), Anchor = AnchorStyles.Bottom | AnchorStyles.Left });
 
         var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 24, 28, 20), RowCount = 5, ColumnCount = 1, BackColor = _background };
         main.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
@@ -185,63 +179,86 @@ public sealed class MainForm : Form
 
         var summary = new Panel { Dock = DockStyle.Fill, BackColor = _panel, Padding = new Padding(18) };
         main.Controls.Add(summary, 0, 1);
+        var titleRow = new TableLayoutPanel
+        {
+            Location = new Point(18, 10),
+            Size = new Size(Math.Max(180, summary.ClientSize.Width - 36), 38),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 156));
         _selectedName.Text = "Select a server";
         _selectedName.Font = new Font("Segoe UI", 17, FontStyle.Bold);
-        _selectedName.AutoSize = true;
-        _selectedName.Location = new Point(18, 15);
-        summary.Controls.Add(_selectedName);
-        summary.Controls.Add(new Label { Text = "Network", ForeColor = Color.FromArgb(160, 170, 190), AutoSize = true, Location = new Point(20, 54) });
+        _selectedName.AutoSize = false;
+        _selectedName.Dock = DockStyle.Fill;
+        _selectedName.TextAlign = ContentAlignment.MiddleLeft;
+        _selectedName.AutoEllipsis = true;
+        titleRow.Controls.Add(_selectedName, 0, 0);
+        _serverPropertiesButton.Text = "Server properties";
+        _serverPropertiesButton.Dock = DockStyle.Fill;
+        _serverPropertiesButton.Margin = new Padding(4, 2, 0, 2);
+        _serverPropertiesButton.BackColor = Color.FromArgb(55, 62, 78);
+        _serverPropertiesButton.ForeColor = Color.White;
+        _serverPropertiesButton.FlatStyle = FlatStyle.Flat;
+        _serverPropertiesButton.FlatAppearance.BorderSize = 0;
+        _serverPropertiesButton.Enabled = false;
+        _serverPropertiesButton.Click += (_, _) => OpenServerProperties();
+        titleRow.Controls.Add(_serverPropertiesButton, 1, 0);
+        summary.Controls.Add(titleRow);
+
         var networkToolTip = new ToolTip();
+        var networkRowWidth = Math.Max(180, summary.ClientSize.Width - 36);
         var localIpRow = new Panel
         {
-            Location = new Point(105, 48),
-            Size = new Size(Math.Max(180, summary.ClientSize.Width - 145), 27),
+            Location = new Point(18, 50),
+            Size = new Size(networkRowWidth, 27),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
+        var localIpContent = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty, Padding = Padding.Empty };
         _localIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _localIp.AutoSize = false;
-        _localIp.Location = new Point(0, 0);
-        _localIp.Size = new Size(Math.Max(100, localIpRow.Width - 42), 27);
+        _localIp.AutoSize = true;
+        _localIp.Margin = new Padding(0, 0, 5, 0);
         _localIp.TextAlign = ContentAlignment.MiddleLeft;
-        _localIp.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        localIpRow.Controls.Add(_localIp);
+        localIpContent.Controls.Add(_localIp);
         var copyLocalIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
-        copyLocalIp.Size = new Size(30, 27);
-        copyLocalIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
+        copyLocalIp.Size = new Size(27, 24);
+        copyLocalIp.Font = new Font("Segoe UI Symbol", 9, FontStyle.Bold);
         copyLocalIp.TextAlign = ContentAlignment.MiddleCenter;
         copyLocalIp.Padding = Padding.Empty;
         copyLocalIp.Margin = Padding.Empty;
-        copyLocalIp.Location = new Point(localIpRow.ClientSize.Width - 30, 0);
-        copyLocalIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyLocalIp.Click += (_, _) => CopyNetworkValue(_localIp.Text, "Local IP: ", "Local IP");
         networkToolTip.SetToolTip(copyLocalIp, "Copy local IP address");
-        localIpRow.Controls.Add(copyLocalIp);
+        localIpContent.Controls.Add(copyLocalIp);
+        localIpRow.Controls.Add(localIpContent);
         summary.Controls.Add(localIpRow);
 
         var playitIpRow = new Panel
         {
-            Location = new Point(20, 76),
-            Size = new Size(Math.Max(180, summary.ClientSize.Width - 60), 27),
+            Location = new Point(18, 78),
+            Size = new Size(networkRowWidth, 27),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
+        var playitIpContent = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty, Padding = Padding.Empty };
         _playitIp.ForeColor = Color.FromArgb(190, 200, 215);
-        _playitIp.AutoSize = false;
-        _playitIp.Location = new Point(0, 0);
-        _playitIp.Size = new Size(Math.Max(100, playitIpRow.Width - 42), 27);
+        _playitIp.AutoSize = true;
+        _playitIp.Margin = new Padding(0, 0, 5, 0);
         _playitIp.TextAlign = ContentAlignment.MiddleLeft;
-        _playitIp.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        playitIpRow.Controls.Add(_playitIp);
+        playitIpContent.Controls.Add(_playitIp);
         var copyPlayitIp = MakeButton("⧉", Color.FromArgb(55, 62, 78), Color.White);
-        copyPlayitIp.Size = new Size(30, 27);
-        copyPlayitIp.Font = new Font("Segoe UI Symbol", 10, FontStyle.Bold);
+        copyPlayitIp.Size = new Size(27, 24);
+        copyPlayitIp.Font = new Font("Segoe UI Symbol", 9, FontStyle.Bold);
         copyPlayitIp.TextAlign = ContentAlignment.MiddleCenter;
         copyPlayitIp.Padding = Padding.Empty;
         copyPlayitIp.Margin = Padding.Empty;
-        copyPlayitIp.Location = new Point(playitIpRow.ClientSize.Width - 30, 0);
-        copyPlayitIp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copyPlayitIp.Click += (_, _) => CopyNetworkValue(_playitIp.Text, "Playit IP: ", "Playit IP");
         networkToolTip.SetToolTip(copyPlayitIp, "Copy Playit address");
-        playitIpRow.Controls.Add(copyPlayitIp);
+        playitIpContent.Controls.Add(copyPlayitIp);
+        playitIpRow.Controls.Add(playitIpContent);
         summary.Controls.Add(playitIpRow);
         _eula.Text = "Minecraft EULA accepted during setup";
         _eula.ForeColor = Color.FromArgb(190, 200, 215);
@@ -249,7 +266,10 @@ public sealed class MainForm : Form
         _eula.Enabled = false;
         _eula.Visible = false;
 
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 8, 0, 0) };
+        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1, Padding = new Padding(0, 8, 0, 0), BackColor = Color.Transparent };
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        for (var column = 0; column < 7; column++)
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 7));
         main.Controls.Add(actions, 0, 2);
         _start.Text = "▶  Start server";
         _start.Size = new Size(145, 42);
@@ -258,7 +278,10 @@ public sealed class MainForm : Form
         _start.FlatStyle = FlatStyle.Flat;
         _start.FlatAppearance.BorderSize = 0;
         _start.Click += async (_, _) => await ToggleServerAsync();
-        actions.Controls.Add(_start);
+        _start.Dock = DockStyle.Fill;
+        _start.Margin = new Padding(3, 0, 3, 0);
+        _start.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        actions.Controls.Add(_start, 0, 0);
         _restart.Text = "↻  Restart server";
         _restart.Size = new Size(145, 42);
         _restart.BackColor = Color.FromArgb(55, 62, 78);
@@ -266,7 +289,10 @@ public sealed class MainForm : Form
         _restart.FlatStyle = FlatStyle.Flat;
         _restart.FlatAppearance.BorderSize = 0;
         _restart.Click += async (_, _) => await RestartServerAsync();
-        actions.Controls.Add(_restart);
+        _restart.Dock = DockStyle.Fill;
+        _restart.Margin = new Padding(3, 0, 3, 0);
+        _restart.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        actions.Controls.Add(_restart, 1, 0);
         _modsButton.Text = "Mods / Plugins";
         _modsButton.Size = new Size(145, 42);
         _modsButton.BackColor = Color.FromArgb(55, 62, 78);
@@ -274,7 +300,10 @@ public sealed class MainForm : Form
         _modsButton.FlatStyle = FlatStyle.Flat;
         _modsButton.FlatAppearance.BorderSize = 0;
         _modsButton.Click += (_, _) => OpenModrinthDownloader();
-        actions.Controls.Add(_modsButton);
+        _modsButton.Dock = DockStyle.Fill;
+        _modsButton.Margin = new Padding(3, 0, 3, 0);
+        _modsButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        actions.Controls.Add(_modsButton, 2, 0);
 
         _console.Dock = DockStyle.Fill;
         _console.BackColor = Color.FromArgb(9, 12, 18);
@@ -298,22 +327,34 @@ public sealed class MainForm : Form
         var softwareButton = MakeButton("Software Manager", Color.FromArgb(55, 62, 78), Color.White);
         softwareButton.Size = new Size(160, 42);
         softwareButton.Click += (_, _) => OpenSoftwareManager();
-        actions.Controls.Add(softwareButton);
+        softwareButton.Dock = DockStyle.Fill;
+        softwareButton.Margin = new Padding(3, 0, 3, 0);
+        softwareButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        actions.Controls.Add(softwareButton, 3, 0);
 
         var playitButton = MakeButton("Connect Playit", Color.FromArgb(55, 62, 78), Color.White);
         playitButton.Size = new Size(145, 42);
         playitButton.Click += (_, _) => { if (PlayitAgentService.ConnectIfInstalled(GetSelectedPlayitPort())) AppendConsole("Playit opened for setup. Its window will close after the selected server tunnel is connected; the background service will remain running."); else { using var setup = new PlayitSetupForm(); setup.ShowDialog(this); } };
-        actions.Controls.Add(playitButton);
+        playitButton.Dock = DockStyle.Fill;
+        playitButton.Margin = new Padding(3, 0, 3, 0);
+        playitButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        actions.Controls.Add(playitButton, 4, 0);
 
         var usbSetupButton = MakeButton("Install / Copy MISG", Color.FromArgb(55, 62, 78), Color.White);
         usbSetupButton.Size = new Size(155, 42);
         usbSetupButton.Click += (_, _) => { using var setup = new PortableSetupForm(); setup.ShowDialog(this); };
-        actions.Controls.Add(usbSetupButton);
+        usbSetupButton.Dock = DockStyle.Fill;
+        usbSetupButton.Margin = new Padding(3, 0, 3, 0);
+        usbSetupButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        actions.Controls.Add(usbSetupButton, 5, 0);
 
         var monitorButton = MakeButton("Multi-server console", Color.FromArgb(55, 62, 78), Color.White);
         monitorButton.Size = new Size(165, 42);
         monitorButton.Click += (_, _) => OpenMultiServerMonitor();
-        actions.Controls.Add(monitorButton);
+        monitorButton.Dock = DockStyle.Fill;
+        monitorButton.Margin = new Padding(3, 0, 3, 0);
+        monitorButton.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        actions.Controls.Add(monitorButton, 6, 0);
 
         var serverMenu = new ContextMenuStrip();
         serverMenu.Items.Add("Set as automatic server", null, (_, _) => SetAutomaticServer());
@@ -326,11 +367,23 @@ public sealed class MainForm : Form
         serverMenu.Items.Add("Toggle scheduled backups", null, (_, _) => ToggleScheduledBackups());
         serverMenu.Items.Add("Restore world backup", null, (_, _) => OpenBackupManager(true));
         serverMenu.Items.Add("Server properties", null, (_, _) => OpenServerProperties());
-        serverMenu.Items.Add("Performance settings", null, (_, _) => OpenServerPerformanceSettings());
-        serverMenu.Items.Add("Player manager", null, (_, _) => OpenPlayerManager());
-        serverMenu.Items.Add("Player history", null, (_, _) => OpenPlayerHistory());
-        serverMenu.Items.Add("Datapack manager", null, (_, _) => OpenDatapackManager());
-        serverMenu.Items.Add("Resource pack settings", null, (_, _) => OpenResourcePackManager());
+        var performanceSettingsItem = serverMenu.Items.Add("Performance settings", null, (_, _) => OpenServerPerformanceSettings());
+        var playerManagerItem = serverMenu.Items.Add("Player manager", null, (_, _) => OpenPlayerManager());
+        var playerHistoryItem = serverMenu.Items.Add("Player history", null, (_, _) => OpenPlayerHistory());
+        var datapackManagerItem = serverMenu.Items.Add("Datapack manager", null, (_, _) => OpenDatapackManager());
+        var resourcePackSettingsItem = serverMenu.Items.Add("Resource pack settings", null, (_, _) => OpenResourcePackManager());
+        var softwareMenuItem = serverMenu.Items.Add("Server software", null, (_, _) => OpenSoftwareManager());
+        serverMenu.Opening += (_, _) =>
+        {
+            var isJava = _profiles.SelectedItem is ServerProfile selectedProfile && selectedProfile.Edition == "Java";
+            performanceSettingsItem.Visible = isJava;
+            datapackManagerItem.Visible = isJava;
+            softwareMenuItem.Visible = isJava;
+            playerManagerItem.Visible = true;
+            playerHistoryItem.Visible = true;
+            datapackManagerItem.Visible = isJava;
+            resourcePackSettingsItem.Visible = isJava;
+        };
         serverMenu.Items.Add("Copy server name", null, (_, _) =>
         {
             if (_profiles.SelectedItem is ServerProfile selected)
@@ -821,6 +874,8 @@ public sealed class MainForm : Form
         var automaticId = PortablePaths.HasSavedDestination ? AutomationSettings.Load(PortablePaths.Root).AutomaticServerId : "";
         var automaticLabel = profile is not null && profile.Id == automaticId ? "  ·  AUTO" : "";
         _selectedName.Text = profile is null ? "No server selected" : profile.Name + "  ·  " + profile.Edition + automaticLabel;
+        _serverPropertiesButton.Enabled = profile is not null;
+        _modsButton.Text = profile?.Edition == "Bedrock" ? "Add-ons / Resource Packs" : "Mods / Plugins";
         var running = profile is not null && IsRunning(profile);
         _start.Text = running ? "■  Stop server" : "▶  Start server";
         _start.BackColor = running ? Color.FromArgb(190, 65, 75) : _accent;
@@ -1005,9 +1060,20 @@ public sealed class MainForm : Form
             MessageBox.Show(this, "Select a server first.", "No server selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        if (profile.Edition != "Java")
+
+        var directory = _store.GetDirectory(profile);
+        if (string.IsNullOrEmpty(directory))
+            return;
+
+        if (profile.Edition == "Bedrock")
         {
-            MessageBox.Show(this, "Modrinth downloads are available for Java servers. Bedrock add-on support is not available yet.", "Unsupported server edition", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (IsRunning(profile))
+            {
+                MessageBox.Show(this, "Stop the Bedrock server before installing add-ons or resource packs. Restart it after installation to load the selected packs.", "Server is running", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using var bedrockDialog = new BedrockAddonBrowserForm(profile, directory);
+            bedrockDialog.ShowDialog(this);
             return;
         }
         if (!profile.ServerSoftware.Equals("Fabric", StringComparison.OrdinalIgnoreCase) &&
@@ -1019,9 +1085,6 @@ public sealed class MainForm : Form
             MessageBox.Show(this, "Choose a Fabric server for mods or a Paper server for plugins. Vanilla does not load these add-ons.", "Unsupported server software", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        var directory = _store.GetDirectory(profile);
-        if (string.IsNullOrEmpty(directory))
-            return;
         using var dialog = new ModrinthDownloaderForm(profile, directory);
         dialog.ShowDialog(this);
     }

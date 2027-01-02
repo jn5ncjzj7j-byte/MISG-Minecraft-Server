@@ -13,6 +13,7 @@ public sealed class SetupWizardForm : Form
     private readonly Label _versionSearchLabel = new();
     private readonly TextBox _name = new();
     private readonly TextBox _bedrockFile = new();
+    private readonly ComboBox _bedrockVersion = new();
     private readonly CheckBox _eula = new();
     private readonly Label _destination = new();
     private readonly Label _status = new();
@@ -46,7 +47,11 @@ public sealed class SetupWizardForm : Form
         Font = new Font("Segoe UI", 10);
         BuildLayout();
         UpdateEditionFields();
-        Shown += async (_, _) => await LoadVersionsAsync();
+        Shown += async (_, _) =>
+        {
+            await LoadVersionsAsync();
+            await LoadBedrockVersionsAsync();
+        };
     }
 
     private void BuildLayout()
@@ -151,17 +156,21 @@ public sealed class SetupWizardForm : Form
         _findVersions.Click += (_, _) => SearchVersionResults();
         content.Controls.Add(_findVersions);
 
-        _bedrockLabel.Text = "Bedrock server executable";
+        _bedrockLabel.Text = "Bedrock server version";
         _bedrockLabel.AutoSize = true;
         _bedrockLabel.Location = new Point(22, 195);
         _bedrockLabel.ForeColor = Color.FromArgb(205, 215, 230);
         _bedrockLabel.Font = new Font("Segoe UI", 9, FontStyle.Bold);
         content.Controls.Add(_bedrockLabel);
-        ConfigureTextBox(_bedrockFile, "Select bedrock_server.exe", 22, 225, 500);
-        _bedrockFile.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        _bedrockFile.ReadOnly = true;
-        content.Controls.Add(_bedrockFile);
-        _browseBedrock = MakeButton("Browse", 535, 223, 110, 36, Color.FromArgb(55, 62, 78));
+        ConfigureCombo(_bedrockVersion, 22, 225, 500);
+        _bedrockVersion.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        _bedrockVersion.SelectedIndexChanged += (_, _) =>
+        {
+            if (_bedrockVersion.SelectedItem?.ToString() != "Use local file")
+                _bedrockFile.Clear();
+        };
+        content.Controls.Add(_bedrockVersion);
+        _browseBedrock = MakeButton("Browse local", 535, 223, 110, 36, Color.FromArgb(55, 62, 78));
         _browseBedrock.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _browseBedrock.Click += (_, _) => BrowseBedrock();
         content.Controls.Add(_browseBedrock);
@@ -232,7 +241,7 @@ public sealed class SetupWizardForm : Form
         _versionSearch.Location = new Point(rightX, 205);
         _versionSearch.Width = Math.Max(120, width - rightX - 110);
         _findVersions.Location = new Point(width - _findVersions.Width - 22, 204);
-        _bedrockFile.Width = Math.Max(180, width - 22 - _browseBedrock.Width - 35);
+        _bedrockVersion.Width = Math.Max(180, width - 22 - _browseBedrock.Width - 35);
         _browseBedrock.Location = new Point(width - _browseBedrock.Width - 22, 223);
         _destination.Width = Math.Max(180, width - 44);
     }
@@ -296,7 +305,7 @@ public sealed class SetupWizardForm : Form
         _versionSearchLabel.Visible = showJava;
         _findVersions.Visible = showJava;
         _eula.Visible = showJava;
-        _bedrockFile.Visible = showBedrock;
+        _bedrockVersion.Visible = showBedrock;
         _browseBedrock.Visible = showBedrock;
         _bedrockLabel.Visible = showBedrock;
         _softwareLabel.Text = crossplay ? "Crossplay software (Geyser-ready)" : "Java server software";
@@ -398,6 +407,28 @@ public sealed class SetupWizardForm : Form
         return separator >= 0 ? item[(separator + 3)..] : item;
     }
 
+    private async Task LoadBedrockVersionsAsync()
+    {
+        try
+        {
+            SetStatus("Loading available Bedrock server versions...");
+            var versions = await BedrockServerDownloader.GetAvailableVersionsAsync();
+            _bedrockVersion.Items.Clear();
+            _bedrockVersion.Items.AddRange(versions.Cast<object>().ToArray());
+            _bedrockVersion.Items.Add("Use local file");
+            if (_bedrockVersion.Items.Count > 0)
+                _bedrockVersion.SelectedIndex = 0;
+            SetStatus("Loaded " + versions.Count + " Windows Bedrock server versions, including older releases.");
+        }
+        catch (Exception ex)
+        {
+            _bedrockVersion.Items.Clear();
+            _bedrockVersion.Items.Add("Use local file");
+            _bedrockVersion.SelectedIndex = 0;
+            SetStatus("Could not load the Bedrock version archive: " + ex.Message + ". You can browse to existing server files.");
+        }
+    }
+
     private void BrowseBedrock()
     {
         using var picker = new OpenFileDialog
@@ -407,7 +438,13 @@ public sealed class SetupWizardForm : Form
             CheckFileExists = true
         };
         if (picker.ShowDialog(this) == DialogResult.OK)
+        {
+            if (!_bedrockVersion.Items.Contains("Use local file"))
+                _bedrockVersion.Items.Add("Use local file");
+            _bedrockVersion.SelectedItem = "Use local file";
             _bedrockFile.Text = picker.FileName;
+            SetStatus("Using the selected local Bedrock server files.");
+        }
     }
 
     private async Task InstallAsync()
@@ -445,7 +482,13 @@ public sealed class SetupWizardForm : Form
                 if (!File.Exists(_bedrockFile.Text))
                 {
                     var bedrockDownloads = Path.Combine(PortablePaths.Root, "data", "downloads");
-                    var result = await BedrockServerDownloader.DownloadLatestAsync(bedrockDownloads, SetStatus);
+                    var selectedBedrockVersion = _bedrockVersion.SelectedItem?.ToString();
+                    if (string.IsNullOrWhiteSpace(selectedBedrockVersion) || selectedBedrockVersion == "Use local file")
+                    {
+                        MessageBox.Show(this, "Select a Bedrock server version or browse to an existing bedrock_server.exe.", "Bedrock version required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    var result = await BedrockServerDownloader.DownloadAsync(selectedBedrockVersion, bedrockDownloads, SetStatus);
                     _bedrockFile.Text = result.ExecutablePath;
                     downloadedBedrockDirectory = result.ExtractedDirectory;
                     downloadedBedrockVersion = result.Version;

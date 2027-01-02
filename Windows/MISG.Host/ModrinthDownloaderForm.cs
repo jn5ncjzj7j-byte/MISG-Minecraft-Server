@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
 using SkiaSharp;
@@ -128,6 +129,7 @@ public sealed class ModrinthDownloaderForm : Form
         _results.ItemHeight = 94;
         _results.IntegralHeight = false;
         _results.DrawItem += DrawProjectItem;
+        _results.MouseDown += ResultsMouseDown;
         _results.SelectedIndexChanged += async (_, _) =>
         {
             if (_results.SelectedItems.Count > 1)
@@ -177,6 +179,20 @@ public sealed class ModrinthDownloaderForm : Form
         _progress.Margin = new Padding(10, 6, 0, 6);
         bottom.Controls.Add(_progress, 1, 1);
         root.Controls.Add(bottom, 0, 3);
+    }
+
+    private void ResultsMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Right)
+            return;
+        var index = _results.IndexFromPoint(e.Location);
+        if (index < 0 || _results.Items[index] is not ModrinthProject project)
+            return;
+        _results.SelectedIndex = index;
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Open description page", null, (_, _) =>
+            Process.Start(new ProcessStartInfo("https://modrinth.com/project/" + Uri.EscapeDataString(project.Id)) { UseShellExecute = true }));
+        menu.Show(_results, e.Location);
     }
 
     private void RefreshInstalledProjects()
