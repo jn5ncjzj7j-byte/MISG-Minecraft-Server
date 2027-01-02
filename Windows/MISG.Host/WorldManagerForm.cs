@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.IO.Compression;
+using System.Text.Json;
 
 namespace MISG.Host;
 
@@ -20,8 +21,8 @@ public sealed class WorldManagerForm : Form
             ? Path.Combine(serverDirectory, "worlds")
             : serverDirectory;
         Text = "World manager · " + profile.Name;
-        Size = new Size(780, 470);
-        MinimumSize = new Size(780, 470);
+        Size = new Size(780, 500);
+        MinimumSize = new Size(780, 500);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(14, 17, 24);
         ForeColor = Color.White;
@@ -42,7 +43,7 @@ public sealed class WorldManagerForm : Form
         Controls.Add(refresh);
         var close = new Button { Text = "Close", Location = new Point(628, 386), Size = new Size(112, 36), DialogResult = DialogResult.Cancel };
         Controls.Add(close);
-        _status.SetBounds(18, 395, 720, 28);
+        _status.SetBounds(18, 438, 720, 28);
         _status.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
         _status.ForeColor = Color.Silver;
         Controls.Add(_status);
@@ -180,6 +181,14 @@ public sealed class WorldManagerForm : Form
         }
     }
 
+    private static void CopyDirectory(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var file in Directory.EnumerateFiles(source))
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), true);
+        foreach (var directory in Directory.EnumerateDirectories(source))
+            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
+    }
     private void ExportWorld()
     {
         if (_worlds.SelectedItem is not DirectoryInfo world)
@@ -188,7 +197,7 @@ public sealed class WorldManagerForm : Form
         using var picker = new SaveFileDialog
         {
             FileName = world.Name + (isBedrock ? ".mcworld" : ".zip"),
-            Filter = isBedrock ? "Minecraft Bedrock World (*.mcworld)|*.mcworld" : "Java World ZIP (*.zip)|*.zip"
+            Filter = isBedrock ? "Bedrock world or template (*.mcworld;*.mctemplate)|*.mcworld;*.mctemplate" : "Java World ZIP (*.zip)|*.zip"
         };
         if (picker.ShowDialog(this) != DialogResult.OK)
             return;
@@ -196,7 +205,35 @@ public sealed class WorldManagerForm : Form
         {
             if (File.Exists(picker.FileName))
                 File.Delete(picker.FileName);
-            ZipFile.CreateFromDirectory(world.FullName, picker.FileName, CompressionLevel.Fastest, false);
+            if (isBedrock && Path.GetExtension(picker.FileName).Equals(".mctemplate", StringComparison.OrdinalIgnoreCase))
+            {
+                var templateRoot = Path.Combine(Path.GetTempPath(), "misg-world-template-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(templateRoot);
+                    foreach (var file in Directory.EnumerateFiles(world.FullName))
+                        File.Copy(file, Path.Combine(templateRoot, Path.GetFileName(file)), true);
+                    foreach (var directory in Directory.EnumerateDirectories(world.FullName))
+                        CopyDirectory(directory, Path.Combine(templateRoot, Path.GetFileName(directory)));
+                    var manifest = new
+                    {
+                        format_version = 2,
+                        header = new { name = world.Name, description = "World exported by MISG Minecraft Server Manager", uuid = Guid.NewGuid(), version = new[] { 1, 0, 0 } },
+                        modules = new[] { new { type = "world_template", uuid = Guid.NewGuid(), version = new[] { 1, 0, 0 } } }
+                    };
+                    File.WriteAllText(Path.Combine(templateRoot, "manifest.json"), JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
+                    ZipFile.CreateFromDirectory(templateRoot, picker.FileName, CompressionLevel.Fastest, false);
+                }
+                finally
+                {
+                    if (Directory.Exists(templateRoot))
+                        Directory.Delete(templateRoot, true);
+                }
+            }
+            else
+            {
+                ZipFile.CreateFromDirectory(world.FullName, picker.FileName, CompressionLevel.Fastest, false);
+            }
             _status.Text = "Exported " + world.Name + " to " + picker.FileName;
         }
         catch (Exception ex)
