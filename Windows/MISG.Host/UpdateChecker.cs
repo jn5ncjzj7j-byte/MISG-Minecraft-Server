@@ -10,32 +10,57 @@ namespace MISG.Host;
 
 internal static class UpdateChecker
 {
-    private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-USB";
+    private const string Repository = "jn5ncjzj7j-byte/MISG-Minecraft-Server";
     private const string PackageName = "MISG-Minecraft-USB-Windows-x64.zip";
     private static readonly HttpClient Client = CreateClient();
-    private static readonly System.Windows.Forms.Timer Timer = new() { Interval = 60000 };
+    private static readonly System.Windows.Forms.Timer Timer = new() { Interval = 6 * 60 * 60 * 1000 };
+    private static readonly string StatePath = Path.Combine(AppContext.BaseDirectory, "config", "update-check.json");
+    private static DateTimeOffset _nextCheckUtc = DateTimeOffset.MinValue;
+    private static string? _etag;
     private static bool _checking;
     private static bool _backgroundErrorShown;
     private static string? _lastPromptedVersion;
 
     public static void Start()
     {
+        LoadState();
         Timer.Tick += async (_, _) => await CheckAsync();
         Timer.Start();
+        _ = CheckAsync();
     }
 
     private static async Task CheckAsync()
     {
-        if (_checking)
+        if (_checking || DateTimeOffset.UtcNow < _nextCheckUtc)
             return;
 
         _checking = true;
         try
         {
-            using var response = await Client.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
+            if (!string.IsNullOrWhiteSpace(_etag) &&
+                System.Net.Http.Headers.EntityTagHeaderValue.TryParse(_etag, out var entityTag))
+                request.Headers.IfNoneMatch.Add(entityTag);
+
+            using var response = await Client.SendAsync(request);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotModified)
+            {
+                ScheduleNextCheck(TimeSpan.FromHours(24));
+                return;
+            }
+
+            if (response.StatusCode is System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.Forbidden)
+            {
+                ScheduleNextCheck(GetRateLimitDelay(response));
+                return;
+            }
+
             response.EnsureSuccessStatusCode();
+            if (response.Headers.ETag is not null)
+                _etag = response.Headers.ETag.ToString();
+            ScheduleNextCheck(TimeSpan.FromHours(24));
+
             using var release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            _backgroundErrorShown = false;
             var root = release.RootElement;
             if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())
                 return;
@@ -53,13 +78,9 @@ internal static class UpdateChecker
             if (prompt.ShowDialog() == DialogResult.OK)
                 await DownloadAndLaunchAsync(root);
         }
-        catch (Exception ex)
+        catch
         {
-            if (!_backgroundErrorShown)
-            {
-                _backgroundErrorShown = true;
-                MessageBox.Show($"MISG could not check or install the update.\n\n{ex.Message}", "MISG Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            ScheduleNextCheck(TimeSpan.FromHours(12));
         }
         finally
         {
@@ -67,6 +88,64 @@ internal static class UpdateChecker
         }
     }
 
+    private static TimeSpan GetRateLimitDelay(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter?.Delta is TimeSpan retryDelay && retryDelay > TimeSpan.Zero)
+            return retryDelay;
+        if (response.Headers.RetryAfter?.Date is DateTimeOffset retryDate && retryDate > DateTimeOffset.UtcNow)
+            return retryDate - DateTimeOffset.UtcNow;
+        if (response.Headers.TryGetValues("X-RateLimit-Reset", out var resetValues) &&
+            long.TryParse(resetValues.FirstOrDefault(), out var resetUnix))
+        {
+            var reset = DateTimeOffset.FromUnixTimeSeconds(resetUnix);
+            if (reset > DateTimeOffset.UtcNow)
+                return reset - DateTimeOffset.UtcNow;
+        }
+        return TimeSpan.FromHours(24);
+    }
+
+    private static void ScheduleNextCheck(TimeSpan delay)
+    {
+        if (delay < TimeSpan.FromHours(1))
+            delay = TimeSpan.FromHours(1);
+        _nextCheckUtc = DateTimeOffset.UtcNow.Add(delay);
+        SaveState();
+    }
+
+    private static void LoadState()
+    {
+        try
+        {
+            if (!File.Exists(StatePath))
+                return;
+            using var state = JsonDocument.Parse(File.ReadAllText(StatePath));
+            var root = state.RootElement;
+            if (root.TryGetProperty("nextCheckUtc", out var next) &&
+                next.ValueKind == JsonValueKind.String &&
+                DateTimeOffset.TryParse(next.GetString(), out var parsed))
+                _nextCheckUtc = parsed;
+            if (root.TryGetProperty("etag", out var etag) && etag.ValueKind == JsonValueKind.String)
+                _etag = etag.GetString();
+        }
+        catch
+        {
+            _nextCheckUtc = DateTimeOffset.MinValue;
+            _etag = null;
+        }
+    }
+
+    private static void SaveState()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(StatePath)!);
+            var state = new { nextCheckUtc = _nextCheckUtc, etag = _etag };
+            File.WriteAllText(StatePath, JsonSerializer.Serialize(state));
+        }
+        catch
+        {
+        }
+    }
     private static async Task DownloadAndLaunchAsync(JsonElement release)
     {
         var assets = release.GetProperty("assets").EnumerateArray().ToList();

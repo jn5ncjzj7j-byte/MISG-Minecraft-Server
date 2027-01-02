@@ -51,7 +51,8 @@ public sealed class BedrockAddonBrowserForm : Form
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("MISG-Minecraft-Server-Manager/1.0");
-        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        client.DefaultRequestHeaders.Referrer = new Uri("https://mcpedl.com/");
         return client;
     }
 
@@ -173,36 +174,31 @@ public sealed class BedrockAddonBrowserForm : Form
         if (_loading)
             return;
         var query = _search.Text.Trim();
-        if (query.Length == 0)
-            query = "bedrock addon";
         _loading = true;
         SetBusy(true, "Searching MCPEDL...");
         try
         {
-            var uri = new UriBuilder("https://mcpedl.org/page/" + _page + "/") { Query = "s=" + Uri.EscapeDataString(query) }.Uri;
-            using var response = await Client.GetAsync(uri);
+            var parameters = new Dictionary<string, string>
+            {
+                ["per_page"] = "20",
+                ["page"] = _page.ToString(),
+                ["slug"] = "addons",
+                ["sort"] = "latest",
+                ["is_actual_version"] = "1"
+            };
+            if (!string.IsNullOrWhiteSpace(query))
+                parameters["s"] = query;
+            var queryString = string.Join("&", parameters.Select(pair =>
+                Uri.EscapeDataString(pair.Key) + "=" + Uri.EscapeDataString(pair.Value)));
+            var uri = new Uri("https://api.mcpedl.com/api/submissions?" + queryString);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.TryAddWithoutValidation("Origin", "https://mcpedl.com");
+            request.Headers.TryAddWithoutValidation("Referer", "https://mcpedl.com/");
+            using var response = await Client.SendAsync(request);
             response.EnsureSuccessStatusCode();
-            var html = await response.Content.ReadAsStringAsync();
-            var parser = new HtmlParser();
-            var document = await parser.ParseDocumentAsync(html);
-            var results = document.QuerySelectorAll(".entries article, .g-grid article, article")
-                .Select(article =>
-                {
-                    var link = article.QuerySelector("h2 a, h3 a, .entry-title a, a[href]");
-                    var href = link?.GetAttribute("href") ?? "";
-                    if (!Uri.TryCreate(uri, href, out var itemUri) ||
-                        itemUri.Scheme != Uri.UriSchemeHttps ||
-                        !itemUri.Host.EndsWith("mcpedl.org", StringComparison.OrdinalIgnoreCase))
-                        return null;
-                    var id = itemUri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? "";
-                    var name = Regex.Replace(link?.TextContent ?? "", @"\s+", " ").Trim();
-                    if (id.Length == 0 || name.Length == 0)
-                        return null;
-                    var image = article.QuerySelector("img")?.GetAttribute("data-src")
-                        ?? article.QuerySelector("img")?.GetAttribute("src") ?? "";
-                    var rating = article.QuerySelector(".rating-wrapper span, .rating span, .rating")?.TextContent.Trim() ?? "";
-                    return new McpedlSearchItem(name, id, image, rating);
-                })
+            using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var results = EnumerateSearchItems(payload.RootElement)
+                .Select(ParseSearchItem)
                 .Where(item => item is not null)
                 .Cast<McpedlSearchItem>()
                 .GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
@@ -216,15 +212,20 @@ public sealed class BedrockAddonBrowserForm : Form
             _results.EndUpdate();
             _pageLabel.Text = $"MCPEDL page {_page} · {results.Count} results";
             _previous.Enabled = _page > 1;
-            _hasNextPage = document.QuerySelector("a.next") is not null;
+            _hasNextPage = results.Count >= 20 || HasNextPage(payload.RootElement);
             _next.Enabled = _hasNextPage;
             _downloads.Items.Clear();
             _details.Text = results.Count == 0 ? "No results found. Try another search." : "Select an add-on to view available download files.";
-            _status.Text = "Search complete.";
+            _status.Text = results.Count == 0 ? "No matching Bedrock add-ons were returned by MCPEDL." : "Search complete.";
+        }
+        catch (HttpRequestException ex)
+        {
+            _status.Text = "MCPEDL search is temporarily unavailable.";
+            MessageBox.Show(this, ex.Message, "MCPEDL search error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (Exception ex)
         {
-            _status.Text = "MCPEDL search failed.";
+            _status.Text = "Could not read MCPEDL search results.";
             MessageBox.Show(this, ex.Message, "MCPEDL search error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
@@ -232,6 +233,106 @@ public sealed class BedrockAddonBrowserForm : Form
             SetBusy(false, _status.Text);
             _loading = false;
         }
+    }
+
+    private static IEnumerable<JsonElement> EnumerateSearchItems(JsonElement element, int depth = 0)
+    {
+        if (depth > 4)
+            yield break;
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object)
+                    yield return item;
+            yield break;
+        }
+        if (element.ValueKind != JsonValueKind.Object)
+            yield break;
+        foreach (var key in new[] { "data", "items", "results", "submissions" })
+        {
+            if (!TryGetProperty(element, key, out var child))
+                continue;
+            if (child.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in child.EnumerateArray())
+                    if (item.ValueKind == JsonValueKind.Object)
+                        yield return item;
+                yield break;
+            }
+            if (child.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var item in EnumerateSearchItems(child, depth + 1))
+                    yield return item;
+                yield break;
+            }
+        }
+    }
+
+    private static McpedlSearchItem? ParseSearchItem(JsonElement item)
+    {
+        var slug = ReadJsonText(item, "slug", "url_slug", "identifier", "permalink");
+        if (string.IsNullOrWhiteSpace(slug))
+            return null;
+        slug = slug.Trim().Trim('/');
+        if (Uri.TryCreate(slug, UriKind.Absolute, out var itemUri))
+        {
+            if (!itemUri.Host.EndsWith("mcpedl.com", StringComparison.OrdinalIgnoreCase))
+                return null;
+            slug = itemUri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? "";
+        }
+        if (string.IsNullOrWhiteSpace(slug))
+            return null;
+        var name = ReadJsonText(item, "title", "name", "display_name");
+        if (string.IsNullOrWhiteSpace(name))
+            name = slug.Replace('-', ' ');
+        var image = ReadJsonText(item, "thumbnail", "image", "cover", "icon", "featured_image");
+        var rating = ReadJsonText(item, "rating", "rating_value", "average_rating");
+        return new McpedlSearchItem(name, slug, image, rating);
+    }
+
+    private static string ReadJsonText(JsonElement element, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (!TryGetProperty(element, name, out var value))
+                continue;
+            if (value.ValueKind == JsonValueKind.String)
+                return value.GetString() ?? "";
+            if (value.ValueKind == JsonValueKind.Number)
+                return value.ToString();
+            if (value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var nestedName in new[] { "url", "src", "large", "original" })
+                    if (TryGetProperty(value, nestedName, out var nested) && nested.ValueKind == JsonValueKind.String)
+                        return nested.GetString() ?? "";
+            }
+        }
+        return "";
+    }
+
+    private static bool HasNextPage(JsonElement element)
+    {
+        foreach (var key in new[] { "has_next_page", "hasNextPage", "has_more" })
+            if (TryGetProperty(element, key, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                return value.GetBoolean();
+        return false;
+    }
+
+    private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = property.Value;
+                    return true;
+                }
+            }
+        }
+        value = default;
+        return false;
     }
 
     private void DrawAddon(object? sender, DrawItemEventArgs e)
@@ -277,7 +378,7 @@ public sealed class BedrockAddonBrowserForm : Form
         if (index < 0 || _results.Items[index] is not McpedlSearchItem item) return;
         _results.SelectedIndex = index;
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Open description page", null, (_, _) => Process.Start(new ProcessStartInfo("https://mcpedl.org/" + Uri.EscapeDataString(item.Id) + "/") { UseShellExecute = true }));
+        menu.Items.Add("Open description page", null, (_, _) => Process.Start(new ProcessStartInfo("https://mcpedl.com/" + Uri.EscapeDataString(item.Id) + "/") { UseShellExecute = true }));
         menu.Show(_results, e.Location);
     }
     private async Task LoadSelectedDetailsAsync()
@@ -289,7 +390,7 @@ public sealed class BedrockAddonBrowserForm : Form
         _downloads.Items.Clear();
         try
         {
-            using var response = await Client.GetAsync(new Uri("https://mcpedl.org/" + Uri.EscapeDataString(selected.Id) + "/"));
+            using var response = await Client.GetAsync(new Uri("https://mcpedl.com/" + Uri.EscapeDataString(selected.Id) + "/"));
             response.EnsureSuccessStatusCode();
             var html = await response.Content.ReadAsStringAsync();
             var document = await new HtmlParser().ParseDocumentAsync(html);
@@ -360,7 +461,7 @@ public sealed class BedrockAddonBrowserForm : Form
                 try
                 {
                     SetBusy(true, "Resolving " + item.Name);
-                    var downloadPage = new UriBuilder("https://mcpedl.org/dw_file.php") { Query = "id=" + item.Id }.Uri;
+                    var downloadPage = new UriBuilder("https://mcpedl.com/dw_file.php") { Query = "id=" + item.Id }.Uri;
                     using var pageResponse = await Client.GetAsync(downloadPage);
                     pageResponse.EnsureSuccessStatusCode();
                     var pageHtml = await pageResponse.Content.ReadAsStringAsync();
