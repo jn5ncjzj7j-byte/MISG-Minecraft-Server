@@ -431,7 +431,7 @@ public sealed class WorldDownloadBrowserForm : Form
         foreach (var anchor in document.QuerySelectorAll("a[href]"))
         {
             var href = anchor.GetAttribute("href") ?? "";
-            if (Uri.TryCreate(item.PageUrl, href, out var uri) &&
+            if (Uri.TryCreate(new Uri(item.PageUrl), href, out var uri) &&
                 uri.Scheme == Uri.UriSchemeHttps &&
                 (uri.AbsolutePath.EndsWith(".mcworld", StringComparison.OrdinalIgnoreCase) ||
                  uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
